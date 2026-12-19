@@ -31,14 +31,14 @@
 # 
 # **Inputs**
 # - `lh_bronze.dbo.brz_*`: latest version of each raw file
-# - `lh_bronze.dbo.dq_results`: latest bronze check run
+# - `lh_bronze.ops.dq_results`: latest bronze check run
 # - hearing MP3s through the bronze shortcut (duration via `mutagen`)
 # 
-# **Outputs** (`lh_silver.dbo`)
-# - `slv_turn`: one speaker turn
-# - `slv_hearing`: one oral argument
-# - `slv_case_participant`: one person per case, with role and side
-# - `dq_results`
+# **Outputs** (`lh_silver`)
+# - `dbo.slv_turn`: one speaker turn
+# - `dbo.slv_hearing`: one oral argument
+# - `dbo.slv_case_participant`: one person per case, with role and side
+# - `ops.dq_results`
 # 
 # Every table carries `_run_id`, the id of the notebook run that wrote it; `dq_results` rows carry the same id.
 # 
@@ -104,6 +104,8 @@ from pyspark.sql.types import *
 
 BRZ = "lh_bronze.dbo"
 SLV = "lh_silver.dbo"
+BRZ_OPS = "lh_bronze.ops"   # check logs sit in each lakehouse's ops schema
+SLV_OPS = "lh_silver.ops"
 
 
 def latest(table):
@@ -124,7 +126,7 @@ def latest(table):
 
 # The data-quality log is the evidence used to decide promotion.
 # Only the most recent verification run counts: an old PASS must not vouch for new bytes.
-dq = spark.table(f"{BRZ}.dq_results")
+dq = spark.table(f"{BRZ_OPS}.dq_results")
 last_run = dq.orderBy(F.col("checked_at").desc()).first()["run_id"]
 
 # Run-level gate (same shape as gold's): the latest bronze run must have no error-level
@@ -380,9 +382,10 @@ nb_02_silver | Checks cell: silver data-quality checks.
 
 Proves the parsed transcript is internally valid, fits the measured audio, and that every
 speaker resolves to a known participant of the case. Error-level failures stop the run
-(fail loudly), so an invalid silver build is never consumed downstream. Results go to the
-silver check log; each layer keeps its own log.
+(fail loudly), so an invalid silver build is never consumed downstream. Results go to
+lh_silver.ops.dq_results; each layer keeps its own log.
 """
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {SLV_OPS}")   # operational tables live apart from business data
 results = []
 
 def record(check_id, table, ok, observed, expected, severity="error"):
@@ -440,7 +443,7 @@ record("advocate_side_known", "slv_case_participant", unknown_side == 0, unknown
 schema = ("check_id string, layer string, table_name string, status string, observed string, "
           "expected string, severity string, run_id string, checked_at timestamp")
 out = spark.createDataFrame(results, schema)
-out.write.mode("append").format("delta").saveAsTable(f"{SLV}.dq_results")
+out.write.mode("append").format("delta").saveAsTable(f"{SLV_OPS}.dq_results")
 display(out.select("check_id", "status", "severity", "observed", "expected"))
 
 failed = [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]
@@ -463,9 +466,9 @@ Runs only after the checks cell passes (a failed check raises before this point)
 is shown here is exactly what gold is allowed to consume.
 """
 
-for t in ["slv_hearing", "slv_case_participant", "slv_turn", "dq_results"]:
-    df = spark.table(f"{SLV}.{t}")
-    print(f"=== {SLV}.{t}: {df.count()} rows | grain/columns: {df.columns}")
+for t in [f"{SLV}.slv_hearing", f"{SLV}.slv_case_participant", f"{SLV}.slv_turn", f"{SLV_OPS}.dq_results"]:
+    df = spark.table(t)
+    print(f"=== {t}: {df.count()} rows | grain/columns: {df.columns}")
     # Lineage columns are hidden in the preview; they stay in the table
     display(df.drop(*[c for c in df.columns if c.startswith("_")]).limit(10))
 
