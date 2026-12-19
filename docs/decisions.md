@@ -21,6 +21,25 @@ Template:
 
 ---
 
+## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
+
+**Decision:** Bronze, silver and gold each write their check results to
+`ops.dq_results` in their own lakehouse (`lh_bronze.ops`, `lh_silver.ops`, `lh_gold.ops`),
+creating the schema on first run. Silver's gate reads `lh_bronze.ops.dq_results`; gold's
+gate reads `lh_silver.ops.dq_results`.
+
+**Why:** Gold already kept its checks in `ops`; bronze and silver wrote them to `dbo` next
+to the business tables. One rule for all three layers keeps operational tables apart from
+the tables the SQL endpoint, semantic model and data agent read.
+
+**Alternatives considered:** Keeping `dq_results` in `dbo` for bronze and silver; rejected
+as inconsistent with gold. Copying the earlier rows from `dbo.dq_results` into
+`ops.dq_results`: open, decided after the first run on the new schema. Until then, rows
+from runs before this change stay in `lh_bronze.dbo.dq_results` and
+`lh_silver.dbo.dq_results`, and the gates read only `ops`.
+
+**Result:** (fill in after the first Fabric run)
+
 ## 2026-11-16: One run id per notebook run, set in a setup cell (issue #37)
 
 **Decision:** `nb_02_silver` and `nb_03_gold` set `RUN_ID` and `RUN_STARTED_AT` in a setup

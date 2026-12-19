@@ -32,9 +32,9 @@
 # - `courtlistener/audio/`: hearing MP3s
 # - `_contracts/*.yaml`: data contracts
 # 
-# **Outputs** (`lh_bronze.dbo`)
-# - `brz_object_manifest`, `brz_docket`, `brz_audio_meta`, `brz_oyez_case`, `brz_oyez_transcript`
-# - `dq_results`: one row per check
+# **Outputs** (`lh_bronze`)
+# - `dbo.brz_object_manifest`, `dbo.brz_docket`, `dbo.brz_audio_meta`, `dbo.brz_oyez_case`, `dbo.brz_oyez_transcript`
+# - `ops.dq_results`: one row per check
 #
 # Every table carries `_run_id`, the id of the notebook run that wrote it; `dq_results` rows carry the same id.
 # 
@@ -288,7 +288,7 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 
 # =====================================================================
 # nb_01_bronze_ingest | cell: verify audio fingerprints
-# Checks (each result is one row in dbo.dq_results):
+# Checks (each result is one row in lh_bronze.ops.dq_results):
 #  1. MP3 sha256 equals the manifest sha256 (the file we hold is the file listed)
 #  2. MP3 sha1 equals CourtListener's own sha1 (independent integrity check)
 # =====================================================================
@@ -297,6 +297,7 @@ from datetime import datetime, timezone
 from pyspark.sql import functions as F, Window
 
 BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
+spark.sql("CREATE SCHEMA IF NOT EXISTS lh_bronze.ops")   # operational tables live apart from business data
 results = []
 
 def record(check_id, layer, table, ok, observed, expected, severity="error"):
@@ -336,7 +337,7 @@ schema = "check_id string, layer string, table_name string, status string, " \
          "observed string, expected string, severity string, run_id string, checked_at timestamp"
 out = spark.createDataFrame(results, schema)          # build the results table
 # Write every result, PASS included: silver's docket gate reads the audio_sha256_ PASS rows.
-out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("dbo.dq_results")
+out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
 n_fail = sum(r[3] == "FAIL" for r in results)
 print(f"{len(results)} hash checks, {n_fail} failed")
@@ -363,7 +364,7 @@ if failed:
 # Source : Files/he-raw/_contracts/*.yaml (staged by fetch_and_stage.py
 #          alongside the evidence, via the same S3 -> OneLake shortcut)
 # Checks : each row's JSON payload matches its contract's `required` fields
-#          and types (jsonschema). One PASS/FAIL per file, into dq_results;
+#          and types (jsonschema). One PASS/FAIL per file, into ops.dq_results;
 #          a FAIL lists every failing field with its path.
 # =====================================================================
 import json
@@ -422,7 +423,7 @@ for table, schema, unwrap in CHECKS:
 dq_schema = "check_id string, layer string, table_name string, status string, " \
             "observed string, expected string, severity string, run_id string, checked_at timestamp"
 out = spark.createDataFrame(results, dq_schema)
-out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("dbo.dq_results")
+out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
 n_fail = sum(r[3] == "FAIL" for r in results)
 print(f"{len(results)} contract checks, {n_fail} failed")
@@ -447,10 +448,10 @@ if failed:
 # CELL ********************
 
 # Interactive grid per table; the raw JSON payload is hidden so the provenance columns are readable
-for t in ["brz_object_manifest", "brz_docket", "brz_audio_meta",
-          "brz_oyez_case", "brz_oyez_transcript", "dq_results"]:
-    df = spark.table(f"dbo.{t}")
-    print(f"=== dbo.{t}: {df.count()} rows | columns: {df.columns}")
+for t in ["dbo.brz_object_manifest", "dbo.brz_docket", "dbo.brz_audio_meta",
+          "dbo.brz_oyez_case", "dbo.brz_oyez_transcript", "ops.dq_results"]:
+    df = spark.table(f"lh_bronze.{t}")
+    print(f"=== lh_bronze.{t}: {df.count()} rows | columns: {df.columns}")
     display(df.drop("payload").limit(5) if "payload" in df.columns else df.limit(5))
 
 # METADATA ********************

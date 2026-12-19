@@ -31,7 +31,7 @@
 # 
 # **Inputs**
 # - `lh_silver.dbo.slv_turn`, `slv_hearing`, `slv_case_participant`
-# - `lh_silver.dbo.dq_results`: latest silver check run
+# - `lh_silver.ops.dq_results`: latest silver check run
 # 
 # **Outputs** (`lh_gold`)
 # - `dbo.ref_matter_access`: simulated list of restricted matters
@@ -91,8 +91,9 @@ already stops this one; this gate also protects manual runs.
 from pyspark.sql import functions as F
 
 SLV, GLD = "lh_silver.dbo", "lh_gold.dbo"
+SLV_OPS = "lh_silver.ops"   # check logs sit in each lakehouse's ops schema
 
-sdq = spark.table(f"{SLV}.dq_results")
+sdq = spark.table(f"{SLV_OPS}.dq_results")
 last = sdq.orderBy(F.col("checked_at").desc()).first()["run_id"]   # most recent silver check run
 blocking = (sdq.filter((F.col("run_id") == last) & (F.col("status") == "FAIL")
                        & (F.col("severity") == "error"))

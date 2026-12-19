@@ -88,7 +88,7 @@ Create a workspace on a Fabric capacity, three lakehouses with schemas enabled (
 | Silver | [`nb_02_silver`](fabric/nb_02_silver.Notebook/notebook-content.py) | Promotes only verified hearings. Builds speaker turns, hearings (with audio duration measured from the MP3) and case participants with their side. Checks timing, cross-source agreement and speaker resolution. |
 | Gold | [`nb_03_gold`](fabric/nb_03_gold.Notebook/notebook-content.py) | Builds only from a passing silver run. Star schema at turn grain (`fact_utterance`, `dim_case`, `dim_hearing`, `dim_speaker`) plus `gold_evidence_index` for search. Checks keys, referential integrity and reconciliation. |
 
-Each layer writes its check results to a `dq_results` table and stops on any blocking failure.
+Each layer writes its check results to `ops.dq_results` in its own lakehouse, apart from the business tables in `dbo`, and stops on any blocking failure. Silver's gate reads `lh_bronze.ops.dq_results`; gold's gate reads `lh_silver.ops.dq_results`.
 
 ### 4. Power BI and data agent
 
