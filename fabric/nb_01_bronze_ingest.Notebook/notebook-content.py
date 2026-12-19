@@ -34,20 +34,33 @@
 # 
 # **Outputs** (`lh_bronze.dbo`)
 # - `brz_object_manifest`, `brz_docket`, `brz_audio_meta`, `brz_oyez_case`, `brz_oyez_transcript`
-# - `dq_results`: one row per check, tagged with this run's `RUN_ID`
+# - `dq_results`: one row per check
+#
+# Every table carries `_run_id`, the id of the notebook run that wrote it; `dq_results` rows carry the same id.
 # 
 # **Checks** (error stops the run, warn is logged only)
 # - MP3 sha256 equals the manifest sha256 (error)
 # - MP3 sha1 equals CourtListener's sha1 (warn)
 # - each raw JSON payload matches its data contract (error)
 # 
-# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped.
+# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID`.
 
 
 # CELL ********************
 
-for f in notebookutils.fs.ls("Files/he-raw/courtlistener/audio"):
-    print(f.name, round(f.size / 1e6, 1), "MB")
+"""
+run setup.
+
+One RUN_ID per notebook run, set before any table is written, so every bronze table and
+every check row from this run carry the same id. Check docs/decisions.md, 2026-11-16
+(run id) for more details.
+"""
+import uuid
+from datetime import datetime, timezone
+
+RUN_ID = str(uuid.uuid4())
+RUN_STARTED_AT = datetime.now(timezone.utc)
+print("run:", RUN_ID)
 
 # METADATA ********************
 
@@ -123,16 +136,6 @@ changed = (df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n"))
 
 # CELL ********************
 
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 # =====================================================================
 # nb_01_bronze_ingest | cell: load the S3 manifests into a bronze table
 # Source : Files/he-raw/_manifests/batch=*/objects.csv  (one CSV per fetch run)
@@ -141,16 +144,9 @@ changed = (df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n"))
 #          columns and adding lineage columns.
 # Safe to rerun: batches already in the table are skipped.
 # =====================================================================
-import uuid
 from pyspark.sql import functions as F
 
 TABLE = "dbo.brz_object_manifest"  # schema.table (dbo = default schema)
-
-import uuid
-from datetime import datetime, timezone
-RUN_ID = str(uuid.uuid4())
-RUN_STARTED_AT = datetime.now(timezone.utc)
-print("run:", RUN_ID)
 
 new = (
     # Read every batch's CSV at once; the * matches each batch=<timestamp> folder.
@@ -200,7 +196,6 @@ print("table rows:", spark.table(TABLE).count())
 #          manifest. Safe to rerun: a file already loaded (same s3_key and
 #          same sha256) is skipped.
 # =====================================================================
-import uuid
 from pyspark.sql import functions as F
 from pyspark.sql import Window
 
@@ -277,16 +272,6 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 
 # CELL ********************
 
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 # Reconcile: files the manifest lists per kind (the MP3s are not loaded here).
 (spark.table("dbo.brz_object_manifest")
  .select("kind", "s3_key").distinct()
@@ -307,7 +292,7 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 #  1. MP3 sha256 equals the manifest sha256 (the file we hold is the file listed)
 #  2. MP3 sha1 equals CourtListener's own sha1 (independent integrity check)
 # =====================================================================
-import hashlib, uuid
+import hashlib
 from datetime import datetime, timezone
 from pyspark.sql import functions as F, Window
 
@@ -381,7 +366,7 @@ if failed:
 #          and types (jsonschema). One PASS/FAIL per file, into dq_results;
 #          a FAIL lists every failing field with its path.
 # =====================================================================
-import json, uuid
+import json
 import yaml, jsonschema
 from datetime import datetime, timezone
 
@@ -467,36 +452,6 @@ for t in ["brz_object_manifest", "brz_docket", "brz_audio_meta",
     df = spark.table(f"dbo.{t}")
     print(f"=== dbo.{t}: {df.count()} rows | columns: {df.columns}")
     display(df.drop("payload").limit(5) if "payload" in df.columns else df.limit(5))
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 
 # METADATA ********************
 

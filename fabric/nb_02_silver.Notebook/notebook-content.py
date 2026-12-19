@@ -475,13 +475,3 @@ for t in ["slv_hearing", "slv_case_participant", "slv_turn", "dq_results"]:
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
