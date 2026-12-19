@@ -34,7 +34,9 @@
 # 
 # **Outputs** (`lh_bronze.dbo`)
 # - `brz_object_manifest`, `brz_docket`, `brz_audio_meta`, `brz_oyez_case`, `brz_oyez_transcript`
-# - `dq_results`: one row per check, tagged with this run's `RUN_ID`
+# - `dq_results`: one row per check
+#
+# Every table carries `_run_id`, the id of the notebook run that wrote it; `dq_results` rows carry the same id.
 # 
 # **Checks** (error stops the run, warn is logged only)
 # - MP3 sha256 equals the manifest sha256 (error)
@@ -194,7 +196,6 @@ print("table rows:", spark.table(TABLE).count())
 #          manifest. Safe to rerun: a file already loaded (same s3_key and
 #          same sha256) is skipped.
 # =====================================================================
-import uuid
 from pyspark.sql import functions as F
 from pyspark.sql import Window
 
@@ -291,7 +292,7 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 #  1. MP3 sha256 equals the manifest sha256 (the file we hold is the file listed)
 #  2. MP3 sha1 equals CourtListener's own sha1 (independent integrity check)
 # =====================================================================
-import hashlib, uuid
+import hashlib
 from datetime import datetime, timezone
 from pyspark.sql import functions as F, Window
 
@@ -365,7 +366,7 @@ if failed:
 #          and types (jsonschema). One PASS/FAIL per file, into dq_results;
 #          a FAIL lists every failing field with its path.
 # =====================================================================
-import json, uuid
+import json
 import yaml, jsonschema
 from datetime import datetime, timezone
 
