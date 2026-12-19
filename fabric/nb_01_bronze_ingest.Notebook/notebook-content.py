@@ -41,13 +41,24 @@
 # - MP3 sha1 equals CourtListener's sha1 (warn)
 # - each raw JSON payload matches its data contract (error)
 # 
-# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped.
+# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID`.
 
 
 # CELL ********************
 
-for f in notebookutils.fs.ls("Files/he-raw/courtlistener/audio"):
-    print(f.name, round(f.size / 1e6, 1), "MB")
+"""
+run setup.
+
+One RUN_ID per notebook run, set before any table is written, so every bronze table and
+every check row from this run carry the same id. Check docs/decisions.md, 2026-11-16
+(run id) for more details.
+"""
+import uuid
+from datetime import datetime, timezone
+
+RUN_ID = str(uuid.uuid4())
+RUN_STARTED_AT = datetime.now(timezone.utc)
+print("run:", RUN_ID)
 
 # METADATA ********************
 
@@ -123,16 +134,6 @@ changed = (df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n"))
 
 # CELL ********************
 
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 # =====================================================================
 # nb_01_bronze_ingest | cell: load the S3 manifests into a bronze table
 # Source : Files/he-raw/_manifests/batch=*/objects.csv  (one CSV per fetch run)
@@ -141,16 +142,9 @@ changed = (df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n"))
 #          columns and adding lineage columns.
 # Safe to rerun: batches already in the table are skipped.
 # =====================================================================
-import uuid
 from pyspark.sql import functions as F
 
 TABLE = "dbo.brz_object_manifest"  # schema.table (dbo = default schema)
-
-import uuid
-from datetime import datetime, timezone
-RUN_ID = str(uuid.uuid4())
-RUN_STARTED_AT = datetime.now(timezone.utc)
-print("run:", RUN_ID)
 
 new = (
     # Read every batch's CSV at once; the * matches each batch=<timestamp> folder.
@@ -267,16 +261,6 @@ t = spark.table("dbo.brz_oyez_transcript")
 
 # See history of the delta table to debug anything unexpected
 spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timestamp", "operation", "operationMetrics").show(truncate=80)
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 
 # METADATA ********************
 
@@ -467,36 +451,6 @@ for t in ["brz_object_manifest", "brz_docket", "brz_audio_meta",
     df = spark.table(f"dbo.{t}")
     print(f"=== dbo.{t}: {df.count()} rows | columns: {df.columns}")
     display(df.drop("payload").limit(5) if "payload" in df.columns else df.limit(5))
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 
 # METADATA ********************
 

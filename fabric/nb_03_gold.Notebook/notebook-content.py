@@ -306,13 +306,3 @@ for t in ["dim_case", "dim_hearing", "dim_speaker", "fact_utterance", "gold_evid
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
-# CELL ********************
-
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
