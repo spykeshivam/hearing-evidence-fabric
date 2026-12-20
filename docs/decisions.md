@@ -21,6 +21,30 @@ Template:
 
 ---
 
+## 2026-12-20: Agent evals run in a notebook with an LLM judge, on a pinned bank (issue #11)
+
+**Decision:** `nb_04_agent_eval` runs the eval bank through `fabric-data-agent-sdk`
+(preview): `evaluate_data_agent` asks the draft (sandbox) agent every question, and the
+SDK's built-in LLM judge grades each answer against an expected answer built from
+`ground_truth` and `notes`. The notebook reads `eval/questions.yaml` from GitHub at a
+pinned commit (`BANK_SHA`). Results land in `lh_gold.dbo.agent_eval_output` and
+`agent_eval_output_steps`.
+
+**Why:** Asking and grading by hand takes a session per run and grows with every
+question; the bank is growing to about 16 (issue #73). Pinning the bank to a commit
+makes each run name the exact questions it used, so two runs' scores compare. GitHub
+stays the one home of the questions. An LLM judge can read the notes that define terms
+(for example what counts as a side), which an exact-match check cannot.
+
+**Alternatives considered:** Hand-graded runs logged in `eval/results.csv` (run-001);
+kept for the record, too slow to repeat after every instruction change. Reading the bank
+from `main`; rejected because a run would not say which bank it used. Grading by
+comparing numbers in code; rejected for now because answers are free text.
+
+**Result:** (fill in after the first run on bank v2). Open: the judge's scale (correct,
+incorrect, unclear) differs from the verdict codes in `results.csv`; the eval tables sit
+in `dbo`, next to the gold tables the agent reads.
+
 ## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
 
 **Decision:** Bronze, silver and gold each write their check results to

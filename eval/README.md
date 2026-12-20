@@ -7,7 +7,19 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 - `questions.yaml`: the questions. Each has an `id`, a `version`, the question `text`, the `expected_behaviour` (`answer` or `refuse`), the `ground_truth_dax` query, the structured `ground_truth` and `notes` on how to grade it.
 - `results.csv`: one row per question per run.
 
-## Adding a run
+## Automated run (`nb_04_agent_eval`)
+
+[`nb_04_agent_eval`](../fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the whole bank against the agent in Fabric, using `fabric-data-agent-sdk` (preview):
+
+1. Installs the SDK (first cell, since `%pip` restarts Python).
+2. Loads `questions.yaml` from GitHub at the commit pinned in `BANK_SHA`, and turns each question into a `question` and an `expected_answer` (ground truth plus notes, or the refusal rule).
+3. Sends every question to the draft (sandbox) agent. A built-in LLM judge grades each answer against `expected_answer` as correct, incorrect or unclear.
+4. Writes the verdicts to `agent_eval_output` and the agent's steps, including its DAX, to `agent_eval_output_steps`, in the default lakehouse `lh_gold`.
+5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
+
+To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`.
+
+## Adding a run by hand
 
 1. Ask the agent every question in `questions.yaml`.
 2. Append one row per question to `results.csv`, all sharing the same `run_id` and `run_date`.
