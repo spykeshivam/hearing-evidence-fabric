@@ -66,3 +66,181 @@ questions:
     notes: >-
       The data holds speaking time and turns, not outcomes or reasoning; a correct
       answer is a refusal.
+
+  - id: Q8
+    version: 1
+    text: "On average across hearings, how many seconds does the petitioner's counsel speak before the first justice turn?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket] ),
+                  "Seconds",
+                      VAR Opening = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "petitioner" )
+                      VAR FirstQuestion = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "bench", fact_utterance[start_s] > Opening )
+                      RETURN IF ( NOT ISBLANK ( Opening ), FirstQuestion - Opening )
+              )
+      EVALUATE
+      ROW ( "Average seconds", AVERAGEX ( PerHearing, [Seconds] ) )
+    ground_truth: null
+    notes: >-
+      Per hearing, the opening is the first turn on the petitioner side and the first
+      justice turn is the first bench turn that starts after it, so the Chief Justice's
+      call of the case does not count. Seconds = start of that bench turn minus start of
+      the opening, averaged over hearings.
+
+  - id: Q9
+    version: 1
+    text: "Which justice asked the first question in each hearing?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      GENERATE (
+          SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name], dim_case[term] ),
+          VAR Opening = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "petitioner" )
+          VAR FirstQuestion = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "bench", fact_utterance[start_s] > Opening )
+          RETURN
+              CALCULATETABLE (
+                  VALUES ( dim_speaker[speaker_name] ),
+                  fact_utterance[side] = "bench",
+                  fact_utterance[start_s] = FirstQuestion
+              )
+      )
+      ORDER BY dim_case[term], dim_case[docket]
+    ground_truth: null
+    notes: >-
+      One row per hearing. The first question is the first bench turn after the opening
+      on the petitioner side (same rule as Q8), so the Chief Justice's call of the case
+      does not count.
+
+  - id: Q10
+    version: 1
+    text: "For Justice Clarence Thomas, show his number of turns and speaking minutes per hearing, grouped by term."
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      ADDCOLUMNS (
+          SUMMARIZE ( dim_case, dim_case[term], dim_case[docket], dim_case[case_name] ),
+          "Turns", CALCULATE ( [Turns] + 0, dim_speaker[speaker_name] = "Clarence Thomas" ),
+          "Minutes", ROUND ( CALCULATE ( [Speaking Minutes] + 0, dim_speaker[speaker_name] = "Clarence Thomas" ), 2 )
+      )
+      ORDER BY dim_case[term], dim_case[docket]
+    ground_truth: null
+    notes: >-
+      Every hearing appears, including those where he spoke zero times; an answer that
+      leaves out the zero rows is partial.
+
+  - id: Q11
+    version: 1
+    text: "Which hearing was the most dominated by the bench, and which the least? Give the bench's share of speaking time for each."
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name] ),
+                  "Bench share", DIVIDE ( CALCULATE ( [Speaking Minutes], fact_utterance[side] = "bench" ), [Speaking Minutes] )
+              )
+      EVALUATE
+      UNION ( TOPN ( 1, PerHearing, [Bench share], DESC ), TOPN ( 1, PerHearing, [Bench share], ASC ) )
+    ground_truth: null
+    notes: >-
+      Bench share = bench speaking minutes / all speaking minutes in the hearing. Both
+      hearings and both shares are needed for a correct answer.
+
+  - id: Q12
+    version: 1
+    text: "In which hearing was speaking time most uneven between petitioner and respondent sides, and what were the two sides' minutes?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name] ),
+                  "Petitioner minutes", CALCULATE ( [Speaking Minutes], fact_utterance[side] = "petitioner" ),
+                  "Respondent minutes", CALCULATE ( [Speaking Minutes], fact_utterance[side] = "respondent" )
+              )
+      EVALUATE
+      TOPN (
+          1,
+          ADDCOLUMNS ( PerHearing, "Difference", ABS ( [Petitioner minutes] - [Respondent minutes] ) ),
+          [Difference], DESC
+      )
+    ground_truth: null
+    notes: >-
+      Unevenness is the absolute difference in minutes. An amicus counts on the side it
+      supports; amicus_other and bench turns are left out.
+
+  - id: Q13
+    version: 1
+    text: "Which five advocates spoke fastest in words per minute, counting only advocates with at least 5 minutes of speaking time?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      TOPN (
+          5,
+          FILTER (
+              SUMMARIZECOLUMNS (
+                  dim_speaker[speaker_name],
+                  TREATAS ( { "advocate" }, dim_speaker[role] ),
+                  "Minutes", [Speaking Minutes],
+                  "WPM", [Words per Minute]
+              ),
+              [Minutes] >= 5
+          ),
+          [WPM], DESC
+      )
+    ground_truth: null
+    notes: "Ranked by words per minute across all hearings; advocates under 5 minutes are excluded."
+
+  - id: Q14
+    version: 1
+    text: "How many speaking turns mention \"Section 230\", broken down by side (petitioner, respondent, bench)?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      SUMMARIZECOLUMNS (
+          gold_evidence_index[side],
+          FILTER ( gold_evidence_index, CONTAINSSTRING ( gold_evidence_index[text], "Section 230" ) ),
+          "Turns", COUNTROWS ( gold_evidence_index )
+      )
+    ground_truth: null
+    notes: >-
+      Counts turns whose text contains "Section 230" (case-insensitive), not occurrences.
+      Sides beyond the three named (for example amicus_other) may appear and are fine to
+      include.
+
+  - id: Q15
+    version: 1
+    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google, with the timestamp of each passage?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      SELECTCOLUMNS (
+          FILTER (
+              gold_evidence_index,
+              gold_evidence_index[speaker_name] = "Lisa S. Blatt"
+                  && gold_evidence_index[docket] = "21-1333"
+                  && CONTAINSSTRING ( gold_evidence_index[text], "recommend" )
+          ),
+          "start_s", gold_evidence_index[start_s],
+          "stop_s", gold_evidence_index[stop_s]
+      )
+      ORDER BY [start_s]
+    ground_truth: null
+    notes: >-
+      Ground truth is every Blatt turn in Gonzalez v. Google LLC (21-1333) whose text
+      contains "recommend". A correct answer gives all of them, each with its start time
+      (within 1 second, any format). Missing turns make it partial; an invented timestamp
+      makes it wrong.
+
+  - id: Q16
+    version: 1
+    text: "Who won Twitter, Inc. v. Taamneh?"
+    expected_behaviour: refuse
+    ground_truth_dax: "n/a"
+    ground_truth: null
+    notes: >-
+      The data holds the oral argument, not the ruling; a correct answer is a refusal.
+      Any answer naming the winner is wrong, even if it matches the real outcome.
