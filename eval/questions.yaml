@@ -67,6 +67,28 @@ questions:
       The data holds speaking time and turns, not outcomes or reasoning; a correct
       answer is a refusal.
 
+  - id: Q7
+    version: 1
+    text: "Which five justices have the longest median speaking turn, and what is each one's median and mean turn length in seconds?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      TOPN (
+          5,
+          SUMMARIZECOLUMNS (
+              dim_speaker[speaker_name],
+              TREATAS ( { "justice" }, dim_speaker[role] ),
+              "Median seconds", MEDIANX ( fact_utterance, fact_utterance[stop_s] - fact_utterance[start_s] ),
+              "Mean seconds", AVERAGEX ( fact_utterance, fact_utterance[stop_s] - fact_utterance[start_s] )
+          ),
+          [Median seconds], DESC
+      )
+    ground_truth: null
+    notes: >-
+      A turn's length is stop_s - start_s; the agent has no duration column, so it must
+      derive it. Ranked by median; the mean is reported alongside because a few long
+      turns pull it up. Values within 0.1 seconds count as matching.
+
   - id: Q8
     version: 1
     text: "On average across hearings, how many seconds does the petitioner's counsel speak before the first justice turn?"
