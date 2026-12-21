@@ -18,7 +18,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
 6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`) and `data_fingerprint`.
 
-To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`.
+To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`. When the agent changes, set `AGENT_VERSION` to `<label>@<SHA>`, where the SHA is the last `fabric-sync` commit that changed `fabric/da_hearing_evidence.DataAgent` (issue #76 derives it automatically).
 
 ## Adding a run by hand
 

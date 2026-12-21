@@ -118,8 +118,8 @@ questions:
       the opening, averaged over hearings.
 
   - id: Q9
-    version: 1
-    text: "Which justice asked the first question in each hearing?"
+    version: 2
+    text: "In each hearing, which justice was the first to speak after the petitioner's counsel began arguing?"
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
@@ -154,9 +154,9 @@ questions:
       - {docket: "23-980", case: "Facebook v. Amalgamated Bank", term: "2024", justice: "Clarence Thomas"}
       - {docket: "24-171", case: "Cox Communications, Inc. v. Sony Music Entertainment", term: "2025", justice: "Clarence Thomas"}
     notes: >-
-      One row per hearing. The first question is the first bench turn after the opening
-      on the petitioner side (same rule as Q8), so the Chief Justice's call of the case
-      does not count.
+      One row per hearing. The answer is the first bench turn after the first turn on the
+      petitioner side (same rule as Q8), so the Chief Justice's call of the case does not
+      count. Whether the turn is phrased as a question does not matter.
 
   - id: Q10
     version: 1
