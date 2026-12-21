@@ -14,7 +14,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 1. Installs the SDK (first cell, since `%pip` restarts Python).
 2. Loads `questions.yaml` from GitHub at the commit pinned in `BANK_SHA`, and turns each question into a `question` and an `expected_answer` (ground truth plus notes, or the refusal rule).
 3. Sends every question to the draft (sandbox) agent. A built-in LLM judge grades each answer against `expected_answer` as correct, incorrect or unclear.
-4. Writes the verdicts to `agent_eval_output` and the agent's steps, including its DAX, to `agent_eval_output_steps`, in the default lakehouse `lh_gold`.
+4. Writes the verdicts to `ops.agent_eval_output` and the agent's steps, including its DAX, to `ops.agent_eval_output_steps`, in the default lakehouse `lh_gold`. `TABLE` in cell 2 sets the name.
 5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
 
 To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`.

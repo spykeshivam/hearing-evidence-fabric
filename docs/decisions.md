@@ -27,8 +27,9 @@ Template:
 (preview): `evaluate_data_agent` asks the draft (sandbox) agent every question, and the
 SDK's built-in LLM judge grades each answer against an expected answer built from
 `ground_truth` and `notes`. The notebook reads `eval/questions.yaml` from GitHub at a
-pinned commit (`BANK_SHA`). Results land in `lh_gold.dbo.agent_eval_output` and
-`agent_eval_output_steps`.
+pinned commit (`BANK_SHA`). Results land in `lh_gold.ops.agent_eval_output` and
+`lh_gold.ops.agent_eval_output_steps`, apart from the `dbo` tables the agent reads (same
+rule as the 2026-12-19 ops entry).
 
 **Why:** Asking and grading by hand takes a session per run and grows with every
 question; the bank is growing to about 16 (issue #73). Pinning the bank to a commit
@@ -41,9 +42,9 @@ kept for the record, too slow to repeat after every instruction change. Reading 
 from `main`; rejected because a run would not say which bank it used. Grading by
 comparing numbers in code; rejected for now because answers are free text.
 
-**Result:** (fill in after the first run on bank v2). Open: the judge's scale (correct,
-incorrect, unclear) differs from the verdict codes in `results.csv`; the eval tables sit
-in `dbo`, next to the gold tables the agent reads.
+**Result:** (fill in after the first run on bank v2). The `sandbox` stage runs against
+the draft agent with no publish (verified). Open: the judge's scale (correct, incorrect,
+unclear) differs from the verdict codes in `results.csv`.
 
 ## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
 

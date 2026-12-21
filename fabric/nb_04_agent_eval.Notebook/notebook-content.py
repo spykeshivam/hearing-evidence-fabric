@@ -22,8 +22,6 @@
 
 # CELL ********************
 
-# Welcome to your new notebook
-# Type here in the cell editor to add code!
 # Installs the data agent SDK into this session. Keep it first: %pip restarts
 # the Python interpreter, which wipes variables defined in earlier cells.
 %pip install -U fabric-data-agent-sdk
@@ -51,6 +49,7 @@ import yaml
 
 BANK_SHA = "2d507b618300c4e6ad5e865fcf33f7d2a9d2cd1e"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
+TABLE = "ops.agent_eval_output"   # verdicts table in lh_gold; the steps go to <TABLE>_steps
 
 resp = requests.get(URL, timeout=30)
 resp.raise_for_status()                       # fail loudly if GitHub is unreachable
@@ -80,16 +79,16 @@ display(df)
 
 """Sends every question to the draft (sandbox) agent, then has the built-in LLM judge
 compare each answer with the expected one. Results are written to two Delta tables
-in the default lakehouse: agent_eval_output (verdicts) and agent_eval_output_steps
-(the agent's reasoning steps, where the generated DAX should appear).
+in the ops schema of the default lakehouse: agent_eval_output (verdicts) and
+agent_eval_output_steps (the agent's reasoning steps, where the generated DAX should appear).
 """
 from fabric.dataagent.evaluation import evaluate_data_agent
 
 evaluation_id = evaluate_data_agent(
     df,
     "da_hearing_evidence",
-    table_name="agent_eval_output",
-    data_agent_stage="sandbox",   # draft copy; no publish needed (unverified)
+    table_name=TABLE,
+    data_agent_stage="sandbox",   # draft copy; no publish needed
 )
 print("evaluation_id:", evaluation_id)
 
@@ -111,8 +110,6 @@ text doesn't match, instead of leaving blank ids.
 """
 from fabric.dataagent.evaluation import get_evaluation_summary, get_evaluation_details
 
-TABLE = "agent_eval_output"          # switch to "ops.agent_eval_output" with cell 3 on the next run
-
 display(get_evaluation_summary(TABLE))
 
 details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=False)
@@ -129,16 +126,6 @@ assert details["question_id"].notna().all(), "a question text didn't match the b
 
 display(details)
 print(details.columns.tolist())
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
 
 # METADATA ********************
 
