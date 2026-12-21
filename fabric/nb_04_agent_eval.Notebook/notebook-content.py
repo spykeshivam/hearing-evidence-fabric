@@ -49,7 +49,9 @@ import yaml
 
 BANK_SHA = "3a4660f094fdec4a72b4b62fe297a0a6a1e573d6"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
-TABLE = "ops.agent_eval_output"   # verdicts table in lh_gold; the steps go to <TABLE>_steps
+AGENT_VERSION = "v0-baseline@df7d41c"   # <label>@<last fabric-sync commit that changed the agent>
+TABLE = "agent_eval_output"
+OUTPUT_PATH = f"Tables/ops/{TABLE}"     # lh_gold.ops.agent_eval_output; the steps go to <OUTPUT_PATH>_steps
 
 resp = requests.get(URL, timeout=30)
 resp.raise_for_status()                       # fail loudly if GitHub is unreachable
@@ -88,6 +90,7 @@ evaluation_id = evaluate_data_agent(
     df,
     "da_hearing_evidence",
     table_name=TABLE,
+    output_path=OUTPUT_PATH,
     data_agent_stage="sandbox",   # draft copy; no publish needed
 )
 print("evaluation_id:", evaluation_id)
@@ -110,9 +113,10 @@ text doesn't match, instead of leaving blank ids.
 """
 from fabric.dataagent.evaluation import get_evaluation_summary, get_evaluation_details
 
-display(get_evaluation_summary(TABLE))
+display(get_evaluation_summary(TABLE, output_path=OUTPUT_PATH))
 
-details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=False)
+details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=False,
+                                 output_path=OUTPUT_PATH)
 
 lookup = pd.DataFrame({
     "question": [q["text"] for q in bank],
@@ -126,6 +130,35 @@ assert details["question_id"].notna().all(), "a question text didn't match the b
 
 display(details)
 print(details.columns.tolist())
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+"""Appends one row per question to lh_gold.ops.agent_eval_results, stamped with the
+three versions a result depends on: the bank (BANK_SHA), the agent (AGENT_VERSION) and
+the data (the latest Delta version of lh_gold.dbo.fact_utterance, as data_fingerprint).
+"""
+from pyspark.sql import functions as F
+
+data_version = (spark.sql("DESCRIBE HISTORY lh_gold.dbo.fact_utterance")
+                     .agg(F.max("version")).first()[0])     # latest commit = the data the agent read
+
+keep = ["question_id", "question_version", "evaluation_id", "run_timestamp",
+        "expected_answer", "actual_answer", "evaluation_judgement", "evaluation_message",
+        "execution_time_sec", "thread_url", "evaluation_thread_url"]
+out = details[keep].assign(bank_sha=BANK_SHA, agent_version=AGENT_VERSION,
+                           data_fingerprint=int(data_version))
+
+(spark.createDataFrame(out.astype(str))                    # all text: the SDK's types aren't documented
+      .write.mode("append").option("mergeSchema", "true")
+      .format("delta").saveAsTable("lh_gold.ops.agent_eval_results"))
+display(out[["question_id", "evaluation_message", "agent_version", "bank_sha", "data_fingerprint"]])
 
 # METADATA ********************
 
