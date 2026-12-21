@@ -123,7 +123,7 @@ lookup = pd.DataFrame({
     "question_id": [q["id"] for q in bank],
     "question_version": [q["version"] for q in bank],
 })
-qcol = next(c for c in details.columns if c.lower() in ("question", "query"))  # SDK column name not documented
+qcol = "question"
 details = (lookup.merge(details, left_on="question", right_on=qcol, how="right")
                  .sort_values("question_id"))
 assert details["question_id"].notna().all(), "a question text didn't match the bank"
