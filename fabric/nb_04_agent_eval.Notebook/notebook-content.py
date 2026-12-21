@@ -82,7 +82,7 @@ display(df)
 """Sends every question to the draft (sandbox) agent, then has the built-in LLM judge
 compare each answer with the expected one. Results are written to two Delta tables
 in the ops schema of the default lakehouse: agent_eval_output (verdicts) and
-agent_eval_output_steps (the agent's reasoning steps, where the generated DAX should appear).
+agent_eval_output_steps (the tool calls and restated questions; the generated DAX is not visible).
 """
 from fabric.dataagent.evaluation import evaluate_data_agent
 

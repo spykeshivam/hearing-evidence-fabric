@@ -14,7 +14,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 1. Installs the SDK (first cell, since `%pip` restarts Python).
 2. Loads `questions.yaml` from GitHub at the commit pinned in `BANK_SHA`, and turns each question into a `question` and an `expected_answer` (ground truth plus notes, or the refusal rule).
 3. Sends every question to the draft (sandbox) agent. A built-in LLM judge grades each answer against `expected_answer` as correct, incorrect or unclear.
-4. Writes the verdicts to `lh_gold.ops.agent_eval_output` and the agent's steps, including its DAX, to `lh_gold.ops.agent_eval_output_steps`. `OUTPUT_PATH` in cell 2 sets the location (`Tables/<schema>/<table>`).
+4. Writes the verdicts to `lh_gold.ops.agent_eval_output` and the agent's steps to `lh_gold.ops.agent_eval_output_steps`. The steps table records the tool calls and restated questions; the generated DAX is not visible, so its `dax` column stays empty. `OUTPUT_PATH` in cell 2 sets the location (`Tables/<schema>/<table>`).
 5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
 6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`) and `data_fingerprint`.
 
