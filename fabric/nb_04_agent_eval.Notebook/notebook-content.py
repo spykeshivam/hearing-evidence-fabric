@@ -47,7 +47,7 @@ import pandas as pd
 import requests
 import yaml
 
-BANK_SHA = "2d507b618300c4e6ad5e865fcf33f7d2a9d2cd1e"   # last commit that changed eval/questions.yaml
+BANK_SHA = "65a050ca6f211cb07610cdb879f87a49dde8dc10"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
 TABLE = "ops.agent_eval_output"   # verdicts table in lh_gold; the steps go to <TABLE>_steps
 
