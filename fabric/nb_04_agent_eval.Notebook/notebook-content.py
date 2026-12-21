@@ -47,7 +47,7 @@ import pandas as pd
 import requests
 import yaml
 
-BANK_SHA = "3a4660f094fdec4a72b4b62fe297a0a6a1e573d6"   # last commit that changed eval/questions.yaml
+BANK_SHA = "530e1dd87796454595564c740600fb877a34ecd1"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
 AGENT_VERSION = "v0-baseline@df7d41c"   # <label>@<last fabric-sync commit that changed the agent>
 TABLE = "agent_eval_output"
