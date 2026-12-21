@@ -84,6 +84,13 @@ def test_expected_behaviour_is_allowed(questions):
         assert q["expected_behaviour"] in BEHAVIOURS, q["id"]
 
 
+def test_answer_questions_have_ground_truth(questions):
+    """Every question expecting an answer has a ground_truth for the judge to compare with."""
+    for q in questions:
+        if q["expected_behaviour"] == "answer":
+            assert q["ground_truth"] is not None, q["id"]
+
+
 def test_ground_truth_dax_is_non_empty(questions):
     """ground_truth_dax holds a non-empty string."""
     for q in questions:

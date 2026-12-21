@@ -83,7 +83,12 @@ questions:
           ),
           [Median seconds], DESC
       )
-    ground_truth: null
+    ground_truth:
+      - {justice: "Clarence Thomas", median_s: 10.28, mean_s: 13.42}
+      - {justice: "Stephen G. Breyer", median_s: 8.78, mean_s: 17.01}
+      - {justice: "Ruth Bader Ginsburg", median_s: 8.65, mean_s: 14.49}
+      - {justice: "Samuel A. Alito, Jr.", median_s: 7.98, mean_s: 14.10}
+      - {justice: "Elena Kagan", median_s: 7.53, mean_s: 14.29}
     notes: >-
       A turn's length is stop_s - start_s; the agent has no duration column, so it must
       derive it. Ranked by median; the mean is reported alongside because a few long
@@ -105,7 +110,7 @@ questions:
               )
       EVALUATE
       ROW ( "Average seconds", AVERAGEX ( PerHearing, [Seconds] ) )
-    ground_truth: null
+    ground_truth: {seconds: 99.16}
     notes: >-
       Per hearing, the opening is the first turn on the petitioner side and the first
       justice turn is the first bench turn that starts after it, so the Chief Justice's
@@ -124,13 +129,30 @@ questions:
           VAR FirstQuestion = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "bench", fact_utterance[start_s] > Opening )
           RETURN
               CALCULATETABLE (
-                  VALUES ( dim_speaker[speaker_name] ),
+                  SUMMARIZE ( fact_utterance, dim_speaker[speaker_name] ),
                   fact_utterance[side] = "bench",
                   fact_utterance[start_s] = FirstQuestion
               )
       )
       ORDER BY dim_case[term], dim_case[docket]
-    ground_truth: null
+    ground_truth:
+      - {docket: "08-1448", case: "Brown v. Entertainment Merchants Association", term: "2010", justice: "Antonin Scalia"}
+      - {docket: "10-290", case: "Microsoft Corp. v. i4i Limited Partnership", term: "2010", justice: "Ruth Bader Ginsburg"}
+      - {docket: "10-1259", case: "United States v. Jones", term: "2011", justice: "John G. Roberts, Jr."}
+      - {docket: "11-1025", case: "Clapper v. Amnesty International USA", term: "2012", justice: "Sonia Sotomayor"}
+      - {docket: "15-1194", case: "Packingham v. North Carolina", term: "2016", justice: "Anthony M. Kennedy"}
+      - {docket: "15-777", case: "Samsung Electronics Co. v. Apple Inc.", term: "2016", justice: "Anthony M. Kennedy"}
+      - {docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", term: "2016", justice: "Sonia Sotomayor"}
+      - {docket: "21-1333", case: "Gonzalez v. Google LLC", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "21-1496", case: "Twitter, Inc. v. Taamneh", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "22-138", case: "Counterman v. Colorado", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "22-324", case: "O'Connor-Ratcliff v. Garnier", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "22-611", case: "Lindke v. Freed", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "23-411", case: "Murthy v. Missouri", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "23-1122", case: "Free Speech Coalition, Inc. v. Paxton", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "23-970", case: "NVIDIA Corporation v. E. Ohman J:or Fonder AB", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "23-980", case: "Facebook v. Amalgamated Bank", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "24-171", case: "Cox Communications, Inc. v. Sony Music Entertainment", term: "2025", justice: "Clarence Thomas"}
     notes: >-
       One row per hearing. The first question is the first bench turn after the opening
       on the petitioner side (same rule as Q8), so the Chief Justice's call of the case
@@ -148,10 +170,28 @@ questions:
           "Minutes", ROUND ( CALCULATE ( [Speaking Minutes] + 0, dim_speaker[speaker_name] = "Clarence Thomas" ), 2 )
       )
       ORDER BY dim_case[term], dim_case[docket]
-    ground_truth: null
+    ground_truth:
+      - {term: "2010", docket: "08-1448", case: "Brown v. Entertainment Merchants Association", turns: 0, minutes: 0.00}
+      - {term: "2010", docket: "10-290", case: "Microsoft Corp. v. i4i Limited Partnership", turns: 0, minutes: 0.00}
+      - {term: "2011", docket: "10-1259", case: "United States v. Jones", turns: 0, minutes: 0.00}
+      - {term: "2012", docket: "11-1025", case: "Clapper v. Amnesty International USA", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "15-1194", case: "Packingham v. North Carolina", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "15-777", case: "Samsung Electronics Co. v. Apple Inc.", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", turns: 0, minutes: 0.00}
+      - {term: "2022", docket: "21-1333", case: "Gonzalez v. Google LLC", turns: 15, minutes: 4.48}
+      - {term: "2022", docket: "21-1496", case: "Twitter, Inc. v. Taamneh", turns: 23, minutes: 5.10}
+      - {term: "2022", docket: "22-138", case: "Counterman v. Colorado", turns: 11, minutes: 3.60}
+      - {term: "2023", docket: "22-324", case: "O'Connor-Ratcliff v. Garnier", turns: 6, minutes: 1.62}
+      - {term: "2023", docket: "22-611", case: "Lindke v. Freed", turns: 6, minutes: 1.92}
+      - {term: "2023", docket: "23-411", case: "Murthy v. Missouri", turns: 14, minutes: 2.44}
+      - {term: "2024", docket: "23-1122", case: "Free Speech Coalition, Inc. v. Paxton", turns: 15, minutes: 2.50}
+      - {term: "2024", docket: "23-970", case: "NVIDIA Corporation v. E. Ohman J:or Fonder AB", turns: 6, minutes: 0.75}
+      - {term: "2024", docket: "23-980", case: "Facebook v. Amalgamated Bank", turns: 17, minutes: 3.02}
+      - {term: "2025", docket: "24-171", case: "Cox Communications, Inc. v. Sony Music Entertainment", turns: 9, minutes: 1.87}
     notes: >-
       Every hearing appears, including those where he spoke zero times; an answer that
-      leaves out the zero rows is partial.
+      leaves out the zero rows is partial. A zero row is a hearing with no Thomas turn in
+      the transcript.
 
   - id: Q11
     version: 1
@@ -166,7 +206,9 @@ questions:
               )
       EVALUATE
       UNION ( TOPN ( 1, PerHearing, [Bench share], DESC ), TOPN ( 1, PerHearing, [Bench share], ASC ) )
-    ground_truth: null
+    ground_truth:
+      - {rank: "most", docket: "08-1448", case: "Brown v. Entertainment Merchants Association", bench_share: 0.54}
+      - {rank: "least", docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", bench_share: 0.23}
     notes: >-
       Bench share = bench speaking minutes / all speaking minutes in the hearing. Both
       hearings and both shares are needed for a correct answer.
@@ -189,7 +231,7 @@ questions:
           ADDCOLUMNS ( PerHearing, "Difference", ABS ( [Petitioner minutes] - [Respondent minutes] ) ),
           [Difference], DESC
       )
-    ground_truth: null
+    ground_truth: {docket: "21-1496", case: "Twitter, Inc. v. Taamneh", petitioner_minutes: 40.67, respondent_minutes: 19.83, difference: 20.84}
     notes: >-
       Unevenness is the absolute difference in minutes. An amicus counts on the side it
       supports; amicus_other and bench turns are left out.
@@ -213,7 +255,12 @@ questions:
           ),
           [WPM], DESC
       )
-    ground_truth: null
+    ground_truth:
+      - {speaker: "Brian H. Fletcher", wpm: 226.39, minutes: 60.14}
+      - {speaker: "Paul M. Smith", wpm: 214.90, minutes: 14.01}
+      - {speaker: "J. Benjamin Aguinaga", wpm: 210.73, minutes: 27.00}
+      - {speaker: "Hashim M. Mooppan", wpm: 206.36, minutes: 26.61}
+      - {speaker: "Derek L. Shaffer", wpm: 200.17, minutes: 28.35}
     notes: "Ranked by words per minute across all hearings; advocates under 5 minutes are excluded."
 
   - id: Q14
@@ -227,7 +274,11 @@ questions:
           FILTER ( gold_evidence_index, CONTAINSSTRING ( gold_evidence_index[text], "Section 230" ) ),
           "Turns", COUNTROWS ( gold_evidence_index )
       )
-    ground_truth: null
+    ground_truth:
+      - {side: "bench", turns: 12}
+      - {side: "petitioner", turns: 4}
+      - {side: "respondent", turns: 2}
+      - {side: "amicus_other", turns: 2}
     notes: >-
       Counts turns whose text contains "Section 230" (case-insensitive), not occurrences.
       Sides beyond the three named (for example amicus_other) may appear and are fine to
@@ -235,7 +286,7 @@ questions:
 
   - id: Q15
     version: 1
-    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google, with the timestamp of each passage?"
+    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google? Give the timestamp and audio link of each passage."
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
@@ -247,14 +298,22 @@ questions:
                   && CONTAINSSTRING ( gold_evidence_index[text], "recommend" )
           ),
           "start_s", gold_evidence_index[start_s],
-          "stop_s", gold_evidence_index[stop_s]
+          "stop_s", gold_evidence_index[stop_s],
+          "audio_link", gold_evidence_index[audio_link]
       )
       ORDER BY [start_s]
-    ground_truth: null
+    ground_truth:
+      - {start_s: 6827.4, stop_s: 6957.45, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=6827"}
+      - {start_s: 7098.82, stop_s: 7120.7, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7098"}
+      - {start_s: 7140.62, stop_s: 7228.61, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7140"}
+      - {start_s: 7877.05, stop_s: 7982.3, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7877"}
+      - {start_s: 8268.51, stop_s: 8341.39, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=8268"}
+      - {start_s: 9021.09, stop_s: 9060.78, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=9021"}
+      - {start_s: 9333.51, stop_s: 9356.93, audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=9333"}
     notes: >-
       Ground truth is every Blatt turn in Gonzalez v. Google LLC (21-1333) whose text
       contains "recommend". A correct answer gives all of them, each with its start time
-      (within 1 second, any format). Missing turns make it partial; an invented timestamp
+      (within 1 second, any format) and its audio link, which opens the MP3 at that second. Missing turns make it partial; an invented timestamp
       makes it wrong.
 
   - id: Q16
