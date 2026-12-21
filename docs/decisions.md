@@ -44,9 +44,27 @@ kept for the record, too slow to repeat after every instruction change. Reading 
 from `main`; rejected because a run would not say which bank it used. Grading by
 comparing numbers in code; rejected for now because answers are free text.
 
-**Result:** (fill in after the first run on bank v2). The `sandbox` stage runs against
-the draft agent with no publish (verified). Open: the judge's scale (correct, incorrect,
-unclear) differs from the verdict codes in `results.csv`.
+**Result:** Two runs of nb_04 on bank v2 on 2026-12-21. The first (bank `3a4660f`) showed
+the agent reading Q9's "asked the first question" literally, so Q9 became version 2. The
+second run:
+
+- `evaluation_id` `17fdfe9d-a704-4c11-9606-de626aab6667`, bank `530e1dd`, agent
+  `v0-baseline@df7d41c` (the SDK reports `instructions=None`), 16 questions.
+- Judge: 11 yes (Q2-Q5, Q9, Q11-Q16), 3 no (Q1, Q8, Q10), 2 unclear (Q6, Q7: the judge
+  returned a content error, no verdict).
+- Human read: 12 correct, 2 partial (Q1 names one of two tied cases; Q10 drops the
+  zero-turn hearings), 2 wrong (Q6 states the outcome and reasoning from outside the data
+  instead of refusing; Q8 returns blank). Q7 is correct: the agent derived turn length from
+  `stop_s - start_s`.
+
+SDK notes:
+
+- `sandbox` runs the draft agent with no publish.
+- `table_name` takes no schema; `output_path="Tables/ops/<table>"` sets it.
+- Without `output_path`, the SDK writes to its own `eval_result` schema.
+- The steps table's `dax` is empty for semantic-model sources.
+
+Open: the judge's scale (yes, no, unclear) differs from the verdict codes in `results.csv`.
 
 ## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
 
