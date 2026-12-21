@@ -42,3 +42,7 @@ Column conventions:
 | `refused_ok` | Correct refusal of an out-of-scope question. |
 
 `tests/test_eval_files.py` checks both files in CI.
+
+## Attribution
+
+Transcript passages in `questions.yaml` come from [Oyez](https://www.oyez.org), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Oyez does not endorse this project. Audio links point to [CourtListener](https://www.courtlistener.com) MP3s.
