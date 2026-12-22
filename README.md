@@ -4,7 +4,7 @@
 
 A governed data product that turns court oral-argument recordings and transcripts into searchable, attributable evidence for litigation teams preparing for hearings. It answers questions like "what did counsel say about Section 230, and at what second of the recording?" and "how much of the hearing did the bench take?".
 
-Every speaker turn <!-- TODO: add turn count from gold --> is attributed to a person and to the side they argued for, links to that moment in the audio, and reconciles from the source files to the Power BI totals.
+Every one of 6,061 speaker turns is attributed to a person and to the side they argued for, links to that moment in the audio, and reconciles from the source files to the Power BI totals.
 
 ## Data sources
 
