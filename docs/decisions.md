@@ -21,6 +21,19 @@ Template:
 
 ---
 
+## 2026-12-22: Deduplicate agent_eval_results once; cell 5 refuses a repeated run (issues #78, #80)
+
+**Decision:** `lh_gold.ops.agent_eval_results` held run
+`c20a8f4e-8ee6-45d9-b732-16c4612717d5` twice, because cell 5 of `nb_04_agent_eval` ran
+twice (64 rows, expected 48). The table was deduplicated once in Fabric with
+`dropDuplicates` and an overwrite; the earlier version stays in Delta history. Cell 5 now
+refuses to append an `evaluation_id` that is already in the table.
+
+**Why:** Each run must count once in any score over the table, and a re-run of the last
+cell is an easy mistake in a notebook run by hand.
+
+**Result:** 48 rows, one per question per run.
+
 ## 2026-12-22: The eval judge grades with our own rules, versioned as JUDGE_VERSION (issue #11)
 
 **Decision:** `nb_04_agent_eval` passes `CRITIC_PROMPT` to `evaluate_data_agent` as

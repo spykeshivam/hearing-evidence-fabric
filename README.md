@@ -4,7 +4,7 @@
 
 A governed data product that turns court oral-argument recordings and transcripts into searchable, attributable evidence for litigation teams preparing for hearings. It answers questions like "what did counsel say about Section 230, and at what second of the recording?" and "how much of the hearing did the bench take?".
 
-Every speaker turn <!-- TODO: add turn count from gold --> is attributed to a person and to the side they argued for, links to that moment in the audio, and reconciles from the source files to the Power BI totals.
+Every one of 6,061 speaker turns is attributed to a person and to the side they argued for, links to that moment in the audio, and reconciles from the source files to the Power BI totals.
 
 ## Data sources
 
@@ -105,3 +105,7 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 - Outputs are research artefacts, not evidence. Oyez data is non-commercial.
 
 Design choices and their reasons are logged in [`docs/decisions.md`](docs/decisions.md); the semantic model is documented in [`docs/semantic_model.md`](docs/semantic_model.md).
+
+## Licence
+
+The code is licensed under the [MIT licence](LICENSE). The licence covers the code only. Oyez transcripts and case data stay under CC BY-NC 4.0, and CourtListener data under CourtListener's own terms. The repository holds no Oyez source files; `eval/questions.yaml` quotes a few transcript passages, which stay under CC BY-NC 4.0.
