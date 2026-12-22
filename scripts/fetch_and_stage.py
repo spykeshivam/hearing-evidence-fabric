@@ -199,7 +199,7 @@ def main():
             # (a list of CourtListener audio-endpoint URLs).
             files = res["results"][0].get("audio_files") or []
             if not files:
-                # TODO: audio-lookup fallback; check docs/decisions.md, 2026-10-19 for more details
+                # Audio-lookup fallback: issue #82.
                 print("  no audio linked to this docket, skipping")
                 continue
             if len(files) > 1:
