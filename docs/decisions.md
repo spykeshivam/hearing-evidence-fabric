@@ -21,6 +21,26 @@ Template:
 
 ---
 
+## 2026-12-22: The eval judge grades with our own rules, versioned as JUDGE_VERSION (issue #11)
+
+**Decision:** `nb_04_agent_eval` passes `CRITIC_PROMPT` to `evaluate_data_agent` as
+`critic_prompt`, replacing the SDK's default judge prompt. The prompt states seven strict
+grading rules: every expected row must appear, numbers match within the shown precision
+or 0.1 s/min, a refusal is Yes only if it states no outside facts, quotes match within
+1 second, tone and length earn nothing, and the bank's notes define terms. Each row in
+`lh_gold.ops.agent_eval_results` carries `judge_version` (`critic-v1`).
+
+**Why:** The rules encode what the human read of the 2026-12-21 run checked: partial
+answers (Q1 tied cases, Q10 zero-turn hearings) and refusals (Q6, where the default judge
+gave no verdict). A judge change shifts scores as much as an
+agent change, so results record the judge version beside the bank, agent and data
+versions.
+
+**Alternatives considered:** The SDK's default judge prompt; it has none of the bank's
+grading rules.
+
+**Result:** (fill in after the first critic-v1 run)
+
 ## 2026-12-20: Agent evals run in a notebook with an LLM judge, on a pinned bank (issue #11)
 
 **Decision:** `nb_04_agent_eval` runs the eval bank through `fabric-data-agent-sdk`
