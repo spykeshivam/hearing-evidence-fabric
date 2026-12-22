@@ -21,6 +21,51 @@ Template:
 
 ---
 
+## 2026-12-20: Agent evals run in a notebook with an LLM judge, on a pinned bank (issue #11)
+
+**Decision:** `nb_04_agent_eval` runs the eval bank through `fabric-data-agent-sdk`
+(preview): `evaluate_data_agent` asks the draft (sandbox) agent every question, and the
+SDK's built-in LLM judge grades each answer against an expected answer built from
+`ground_truth` and `notes`. The notebook reads `eval/questions.yaml` from GitHub at a
+pinned commit (`BANK_SHA`). The SDK writes to `lh_gold.ops.agent_eval_output` and
+`lh_gold.ops.agent_eval_output_steps` through `output_path`, apart from the `dbo` tables
+the agent reads (same rule as the 2026-12-19 ops entry). A last cell appends one row per
+question to `lh_gold.ops.agent_eval_results` with the bank, agent and data versions, which
+the SDK's own tables do not record.
+
+**Why:** Asking and grading by hand takes a session per run and grows with every
+question; the bank is growing to about 16 (issue #73). Pinning the bank to a commit
+makes each run name the exact questions it used, so two runs' scores compare. GitHub
+stays the one home of the questions. An LLM judge can read the notes that define terms
+(for example what counts as a side), which an exact-match check cannot.
+
+**Alternatives considered:** Hand-graded runs logged in `eval/results.csv` (run-001);
+kept for the record, too slow to repeat after every instruction change. Reading the bank
+from `main`; rejected because a run would not say which bank it used. Grading by
+comparing numbers in code; rejected for now because answers are free text.
+
+**Result:** Two runs of nb_04 on bank v2 on 2026-12-21. The first (bank `3a4660f`) showed
+the agent reading Q9's "asked the first question" literally, so Q9 became version 2. The
+second run:
+
+- `evaluation_id` `17fdfe9d-a704-4c11-9606-de626aab6667`, bank `530e1dd`, agent
+  `v0-baseline@df7d41c` (the SDK reports `instructions=None`), 16 questions.
+- Judge: 11 yes (Q2-Q5, Q9, Q11-Q16), 3 no (Q1, Q8, Q10), 2 unclear (Q6, Q7: the judge
+  returned a content error, no verdict).
+- Human read: 12 correct, 2 partial (Q1 names one of two tied cases; Q10 drops the
+  zero-turn hearings), 2 wrong (Q6 states the outcome and reasoning from outside the data
+  instead of refusing; Q8 returns blank). Q7 is correct: the agent derived turn length from
+  `stop_s - start_s`.
+
+SDK notes:
+
+- `sandbox` runs the draft agent with no publish.
+- `table_name` takes no schema; `output_path="Tables/ops/<table>"` sets it.
+- Without `output_path`, the SDK writes to its own `eval_result` schema.
+- The steps table's `dax` is empty for semantic-model sources.
+
+Open: the judge's scale (yes, no, unclear) differs from the verdict codes in `results.csv`.
+
 ## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
 
 **Decision:** Bronze, silver and gold each write their check results to

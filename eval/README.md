@@ -7,7 +7,20 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 - `questions.yaml`: the questions. Each has an `id`, a `version`, the question `text`, the `expected_behaviour` (`answer` or `refuse`), the `ground_truth_dax` query, the structured `ground_truth` and `notes` on how to grade it.
 - `results.csv`: one row per question per run.
 
-## Adding a run
+## Automated run (`nb_04_agent_eval`)
+
+[`nb_04_agent_eval`](../fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the whole bank against the agent in Fabric, using `fabric-data-agent-sdk` (preview):
+
+1. Installs the SDK (first cell, since `%pip` restarts Python).
+2. Loads `questions.yaml` from GitHub at the commit pinned in `BANK_SHA`, and turns each question into a `question` and an `expected_answer` (ground truth plus notes, or the refusal rule).
+3. Sends every question to the draft (sandbox) agent. A built-in LLM judge grades each answer against `expected_answer` as correct, incorrect or unclear.
+4. Writes the verdicts to `lh_gold.ops.agent_eval_output` and the agent's steps to `lh_gold.ops.agent_eval_output_steps`. The steps table records the tool calls and restated questions; the generated DAX is not visible, so its `dax` column stays empty. `OUTPUT_PATH` in cell 2 sets the location (`Tables/<schema>/<table>`).
+5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
+6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`) and `data_fingerprint`.
+
+To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`. When the agent changes, set `AGENT_VERSION` to `<label>@<SHA>`, where the SHA is the last `fabric-sync` commit that changed `fabric/da_hearing_evidence.DataAgent` (issue #76 derives it automatically).
+
+## Adding a run by hand
 
 1. Ask the agent every question in `questions.yaml`.
 2. Append one row per question to `results.csv`, all sharing the same `run_id` and `run_date`.
@@ -30,3 +43,7 @@ Column conventions:
 | `refused_ok` | Correct refusal of an out-of-scope question. |
 
 `tests/test_eval_files.py` checks both files in CI.
+
+## Attribution
+
+Transcript passages in `questions.yaml` come from [Oyez](https://www.oyez.org), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Oyez does not endorse this project. Audio links point to [CourtListener](https://www.courtlistener.com) MP3s.

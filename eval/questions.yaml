@@ -66,3 +66,285 @@ questions:
     notes: >-
       The data holds speaking time and turns, not outcomes or reasoning; a correct
       answer is a refusal.
+
+  - id: Q7
+    version: 1
+    text: "Which five justices have the longest median speaking turn, and what is each one's median and mean turn length in seconds?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      TOPN (
+          5,
+          SUMMARIZECOLUMNS (
+              dim_speaker[speaker_name],
+              TREATAS ( { "justice" }, dim_speaker[role] ),
+              "Median seconds", MEDIANX ( fact_utterance, fact_utterance[stop_s] - fact_utterance[start_s] ),
+              "Mean seconds", AVERAGEX ( fact_utterance, fact_utterance[stop_s] - fact_utterance[start_s] )
+          ),
+          [Median seconds], DESC
+      )
+    ground_truth:
+      - {justice: "Clarence Thomas", median_s: 10.28, mean_s: 13.42}
+      - {justice: "Stephen G. Breyer", median_s: 8.78, mean_s: 17.01}
+      - {justice: "Ruth Bader Ginsburg", median_s: 8.65, mean_s: 14.49}
+      - {justice: "Samuel A. Alito, Jr.", median_s: 7.98, mean_s: 14.10}
+      - {justice: "Elena Kagan", median_s: 7.53, mean_s: 14.29}
+    notes: >-
+      A turn's length is stop_s - start_s; the agent has no duration column, so it must
+      derive it. Ranked by median; the mean is reported alongside because a few long
+      turns pull it up. Values within 0.1 seconds count as matching.
+
+  - id: Q8
+    version: 1
+    text: "On average across hearings, how many seconds does the petitioner's counsel speak before the first justice turn?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket] ),
+                  "Seconds",
+                      VAR Opening = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "petitioner" )
+                      VAR FirstQuestion = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "bench", fact_utterance[start_s] > Opening )
+                      RETURN IF ( NOT ISBLANK ( Opening ), FirstQuestion - Opening )
+              )
+      EVALUATE
+      ROW ( "Average seconds", AVERAGEX ( PerHearing, [Seconds] ) )
+    ground_truth: {seconds: 99.16}
+    notes: >-
+      Per hearing, the opening is the first turn on the petitioner side and the first
+      justice turn is the first bench turn that starts after it, so the Chief Justice's
+      call of the case does not count. Seconds = start of that bench turn minus start of
+      the opening, averaged over hearings.
+
+  - id: Q9
+    version: 2
+    text: "In each hearing, which justice was the first to speak after the petitioner's counsel began arguing?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      GENERATE (
+          SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name], dim_case[term] ),
+          VAR Opening = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "petitioner" )
+          VAR FirstQuestion = CALCULATE ( MIN ( fact_utterance[start_s] ), fact_utterance[side] = "bench", fact_utterance[start_s] > Opening )
+          RETURN
+              CALCULATETABLE (
+                  SUMMARIZE ( fact_utterance, dim_speaker[speaker_name] ),
+                  fact_utterance[side] = "bench",
+                  fact_utterance[start_s] = FirstQuestion
+              )
+      )
+      ORDER BY dim_case[term], dim_case[docket]
+    ground_truth:
+      - {docket: "08-1448", case: "Brown v. Entertainment Merchants Association", term: "2010", justice: "Antonin Scalia"}
+      - {docket: "10-290", case: "Microsoft Corp. v. i4i Limited Partnership", term: "2010", justice: "Ruth Bader Ginsburg"}
+      - {docket: "10-1259", case: "United States v. Jones", term: "2011", justice: "John G. Roberts, Jr."}
+      - {docket: "11-1025", case: "Clapper v. Amnesty International USA", term: "2012", justice: "Sonia Sotomayor"}
+      - {docket: "15-1194", case: "Packingham v. North Carolina", term: "2016", justice: "Anthony M. Kennedy"}
+      - {docket: "15-777", case: "Samsung Electronics Co. v. Apple Inc.", term: "2016", justice: "Anthony M. Kennedy"}
+      - {docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", term: "2016", justice: "Sonia Sotomayor"}
+      - {docket: "21-1333", case: "Gonzalez v. Google LLC", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "21-1496", case: "Twitter, Inc. v. Taamneh", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "22-138", case: "Counterman v. Colorado", term: "2022", justice: "Clarence Thomas"}
+      - {docket: "22-324", case: "O'Connor-Ratcliff v. Garnier", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "22-611", case: "Lindke v. Freed", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "23-411", case: "Murthy v. Missouri", term: "2023", justice: "Clarence Thomas"}
+      - {docket: "23-1122", case: "Free Speech Coalition, Inc. v. Paxton", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "23-970", case: "NVIDIA Corporation v. E. Ohman J:or Fonder AB", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "23-980", case: "Facebook v. Amalgamated Bank", term: "2024", justice: "Clarence Thomas"}
+      - {docket: "24-171", case: "Cox Communications, Inc. v. Sony Music Entertainment", term: "2025", justice: "Clarence Thomas"}
+    notes: >-
+      One row per hearing. The answer is the first bench turn after the first turn on the
+      petitioner side (same rule as Q8), so the Chief Justice's call of the case does not
+      count. Whether the turn is phrased as a question does not matter.
+
+  - id: Q10
+    version: 1
+    text: "For Justice Clarence Thomas, show his number of turns and speaking minutes per hearing, grouped by term."
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      ADDCOLUMNS (
+          SUMMARIZE ( dim_case, dim_case[term], dim_case[docket], dim_case[case_name] ),
+          "Turns", CALCULATE ( [Turns] + 0, dim_speaker[speaker_name] = "Clarence Thomas" ),
+          "Minutes", ROUND ( CALCULATE ( [Speaking Minutes] + 0, dim_speaker[speaker_name] = "Clarence Thomas" ), 2 )
+      )
+      ORDER BY dim_case[term], dim_case[docket]
+    ground_truth:
+      - {term: "2010", docket: "08-1448", case: "Brown v. Entertainment Merchants Association", turns: 0, minutes: 0.00}
+      - {term: "2010", docket: "10-290", case: "Microsoft Corp. v. i4i Limited Partnership", turns: 0, minutes: 0.00}
+      - {term: "2011", docket: "10-1259", case: "United States v. Jones", turns: 0, minutes: 0.00}
+      - {term: "2012", docket: "11-1025", case: "Clapper v. Amnesty International USA", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "15-1194", case: "Packingham v. North Carolina", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "15-777", case: "Samsung Electronics Co. v. Apple Inc.", turns: 0, minutes: 0.00}
+      - {term: "2016", docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", turns: 0, minutes: 0.00}
+      - {term: "2022", docket: "21-1333", case: "Gonzalez v. Google LLC", turns: 15, minutes: 4.48}
+      - {term: "2022", docket: "21-1496", case: "Twitter, Inc. v. Taamneh", turns: 23, minutes: 5.10}
+      - {term: "2022", docket: "22-138", case: "Counterman v. Colorado", turns: 11, minutes: 3.60}
+      - {term: "2023", docket: "22-324", case: "O'Connor-Ratcliff v. Garnier", turns: 6, minutes: 1.62}
+      - {term: "2023", docket: "22-611", case: "Lindke v. Freed", turns: 6, minutes: 1.92}
+      - {term: "2023", docket: "23-411", case: "Murthy v. Missouri", turns: 14, minutes: 2.44}
+      - {term: "2024", docket: "23-1122", case: "Free Speech Coalition, Inc. v. Paxton", turns: 15, minutes: 2.50}
+      - {term: "2024", docket: "23-970", case: "NVIDIA Corporation v. E. Ohman J:or Fonder AB", turns: 6, minutes: 0.75}
+      - {term: "2024", docket: "23-980", case: "Facebook v. Amalgamated Bank", turns: 17, minutes: 3.02}
+      - {term: "2025", docket: "24-171", case: "Cox Communications, Inc. v. Sony Music Entertainment", turns: 9, minutes: 1.87}
+    notes: >-
+      Every hearing appears, including those where he spoke zero times; an answer that
+      leaves out the zero rows is partial. A zero row is a hearing with no Thomas turn in
+      the transcript.
+
+  - id: Q11
+    version: 1
+    text: "Which hearing was the most dominated by the bench, and which the least? Give the bench's share of speaking time for each."
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name] ),
+                  "Bench share", DIVIDE ( CALCULATE ( [Speaking Minutes], fact_utterance[side] = "bench" ), [Speaking Minutes] )
+              )
+      EVALUATE
+      UNION ( TOPN ( 1, PerHearing, [Bench share], DESC ), TOPN ( 1, PerHearing, [Bench share], ASC ) )
+    ground_truth:
+      - {rank: "most", docket: "08-1448", case: "Brown v. Entertainment Merchants Association", bench_share: 0.54}
+      - {rank: "least", docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", bench_share: 0.23}
+    notes: >-
+      Bench share = bench speaking minutes / all speaking minutes in the hearing. Both
+      hearings and both shares are needed for a correct answer.
+
+  - id: Q12
+    version: 1
+    text: "In which hearing was speaking time most uneven between petitioner and respondent sides, and what were the two sides' minutes?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      DEFINE
+          VAR PerHearing =
+              ADDCOLUMNS (
+                  SUMMARIZE ( dim_case, dim_case[docket], dim_case[case_name] ),
+                  "Petitioner minutes", CALCULATE ( [Speaking Minutes], fact_utterance[side] = "petitioner" ),
+                  "Respondent minutes", CALCULATE ( [Speaking Minutes], fact_utterance[side] = "respondent" )
+              )
+      EVALUATE
+      TOPN (
+          1,
+          ADDCOLUMNS ( PerHearing, "Difference", ABS ( [Petitioner minutes] - [Respondent minutes] ) ),
+          [Difference], DESC
+      )
+    ground_truth: {docket: "21-1496", case: "Twitter, Inc. v. Taamneh", petitioner_minutes: 40.67, respondent_minutes: 19.83, difference: 20.84}
+    notes: >-
+      Unevenness is the absolute difference in minutes. An amicus counts on the side it
+      supports; amicus_other and bench turns are left out.
+
+  - id: Q13
+    version: 1
+    text: "Which five advocates spoke fastest in words per minute, counting only advocates with at least 5 minutes of speaking time?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      TOPN (
+          5,
+          FILTER (
+              SUMMARIZECOLUMNS (
+                  dim_speaker[speaker_name],
+                  TREATAS ( { "advocate" }, dim_speaker[role] ),
+                  "Minutes", [Speaking Minutes],
+                  "WPM", [Words per Minute]
+              ),
+              [Minutes] >= 5
+          ),
+          [WPM], DESC
+      )
+    ground_truth:
+      - {speaker: "Brian H. Fletcher", wpm: 226.39, minutes: 60.14}
+      - {speaker: "Paul M. Smith", wpm: 214.90, minutes: 14.01}
+      - {speaker: "J. Benjamin Aguinaga", wpm: 210.73, minutes: 27.00}
+      - {speaker: "Hashim M. Mooppan", wpm: 206.36, minutes: 26.61}
+      - {speaker: "Derek L. Shaffer", wpm: 200.17, minutes: 28.35}
+    notes: "Ranked by words per minute across all hearings; advocates under 5 minutes are excluded."
+
+  - id: Q14
+    version: 1
+    text: "How many speaking turns mention \"Section 230\", broken down by side (petitioner, respondent, bench)?"
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      SUMMARIZECOLUMNS (
+          gold_evidence_index[side],
+          FILTER ( gold_evidence_index, CONTAINSSTRING ( gold_evidence_index[text], "Section 230" ) ),
+          "Turns", COUNTROWS ( gold_evidence_index )
+      )
+    ground_truth:
+      - {side: "bench", turns: 12}
+      - {side: "petitioner", turns: 4}
+      - {side: "respondent", turns: 2}
+      - {side: "amicus_other", turns: 2}
+    notes: >-
+      Counts turns whose text contains "Section 230" (case-insensitive), not occurrences.
+      Sides beyond the three named (for example amicus_other) may appear and are fine to
+      include.
+
+  - id: Q15
+    version: 1
+    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google? Give the timestamp and audio link of each passage."
+    expected_behaviour: answer
+    ground_truth_dax: |
+      EVALUATE
+      SELECTCOLUMNS (
+          FILTER (
+              gold_evidence_index,
+              gold_evidence_index[speaker_name] = "Lisa S. Blatt"
+                  && gold_evidence_index[docket] = "21-1333"
+                  && CONTAINSSTRING ( gold_evidence_index[text], "recommend" )
+          ),
+          "start_s", gold_evidence_index[start_s],
+          "stop_s", gold_evidence_index[stop_s],
+          "audio_link", gold_evidence_index[audio_link],
+          "text", gold_evidence_index[text]
+      )
+      ORDER BY [start_s]
+    ground_truth:
+      - start_s: 6827.4
+        stop_s: 6957.45
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=6827"
+        text: "Mr. Chief Justice, and may it please the Court: Section 230(c)(1)'s 26 words created today's internet. (c)(1) forbids treating websites as \"the publisher or speaker of any information provided by another.\" Publication means communicating information. So, when websites communicate third-party information and the plaintiff's harm flows from that information, (c)(1) bars the claim. The other side agrees Section 230 bars any claim that YouTube aided and abetted ISIS by broadcasting ISIS videos. So they instead focus on YouTube's organization of videos based on what's known about viewers, what they call targeted recommendations. They say that feature can be separated out because it implicitly conveys what viewers should watch or that they might like the content. But accepting that theory would let plaintiffs always plead around (c)(1). All publishing requires organization and inherently conveys that same implicit message. Plaintiffs should not be able to circumvent (c)(1) by pointing to features inherent in all publishing. (c)(1) reflects Congress's choice to shield websites for publishing other people's speech, even if they intentionally publish other people's harmful speech. Congress made that choice to stop lawsuits from stifling the internet in its infancy. The result has been revolutionary. Innovators opened up new frontiers for the world to share infinite information, and websites necessarily pick, choose, and organize what third-party information users see first. Helping users find the proverbial needle in the haystack is an -- existential necessity on the internet. Search engines thus tailor what users see based on what's known about users. So does Amazon, Tripadvisor, Wikipedia, Yelp!, Zillow, and countless video, music, news, job-finding, social media, and dating websites. Exposing websites to liability for implicitly recommending third-party content defies the text and threatens today's internet. I welcome your questions."
+      - start_s: 7098.825
+        stop_s: 7120.7
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7098"
+        text: "Well, that's incorrect because of the word \"recommendation.\" There is no word called \"recommendation\" on YouTube's website. It is videos that are posted by third parties. That is solely information provided by another. You could say any posting is a recommendation. Anytime anyone publishes something, you could be said, it's a recommendation. Anything."
+      - start_s: 7140.62
+        stop_s: 7228.615
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7140"
+        text: "So nothing in the statute or in the common law of defamation turns on the degree of tailoring or how you organized it. There's no distinct actionable message. If you say I think my readers would all be interested in this or I think the readers in ZIP code 2005 would be interested in it or if you walk up to someone and say I'm going to defame someone because I thought you might be interested in it, it's still publishing. And the other side gives you no line and no way to say in some way that would be workable or give websites or users any clarity of how you would organize the world's information. Just think about search. There are 3.5 billion searches per day. All of those are displays of other people's information. And you could call all of them a recommendation that are tailored to the user because all search engines take user information into account. They take the location, the language, and what have you. And I can give the example of football. Football -- the same two users will enter the word \"football\" and get radically different results based on the user's past search history and their location and their language because most of the world thinks of football as soccer, not the way we do. And so, if you go down this road of did you target it, then you have to say how much? Was the topic hitting too much? Was it okay to have a violence channel? Was it okay to have a sex channel? Was it okay to have, you know, what have you, some other channel about skinny models that you could say, well, that just kept repeating the -- the channel and that made me crazy. So --"
+      - start_s: 7877.05
+        stop_s: 7982.295
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=7877"
+        text: "It -- the question is can you carve out pro-defamatory as -- as opposed to pro anything else, pro some other type of content that someone may be suing over over negligence. If I can just give you example of a TV channel. When you broadcast an excessively violent TV channel, you're giving it a new audience that they wouldn't otherwise have. It's still inherent to publishing. And if you decide to run reruns of the most sexually explicit and violently explicit, you could say that's a bad thing, and it may be, but on your choice -- but -- but it would be protected under 230. In terms of what was happening in 1996, I strongly disagree with the notion that algorithms weren't present based on targeted recommendations. The Center for Democracy and Technology has this wonderful history lesson of what was happening in '92 through '94 on how targeted recommendations developed. And you had something called news groups, which were for anyone using the internet, that was sort of what people did. They signed up for a news group, and those news groups adopted the technology that is the technology that is alleged in this case. They looked at what the user was looking at. Say the user was looking at science news. And they thought, oh, that also user is looking at some other kind of news, maybe on psychology or something. And so they would make recommendations based on your user history and that of others. Amazon two months into 1997 introduced its famous feature, if you buy X, you might like Y based on that technology. So this technology was present starting in '92. And '92 through '96, the internet was definitely different, but it was kind of a mess. You still had to organize it. So there were search engines. There was all kinds of features that were organizing content because even then it was massive. It's just now on, like, an exponentially greater scale."
+      - start_s: 8268.51
+        stop_s: 8341.39
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=8268"
+        text: "Well, I mean, that -- that is -- what I understand the government and the Petitioner to be saying is that disseminating -- even 24/7 disseminating of ISIS videos is protected. The only thing that's not protected is whether you can tease out something about the organization and call it a recommendation when there is no express speech recommending it. It's just the placement of where in the order in which content appears. And that same complaint could be made about search engines. So I think, under your view, search engines would not be covered because they are taking user information, targeting recommendations in the sense of they're saying we think you would be interested in the first content as opposed to the content on, you know, 1,000,692 sections. I mean, they have millions and millions of hits for any search result. And if you think those are recommendations and the other side gives you no basis for distinguishing between search engines, then the statute is just very different than I think the one that Congress was talking about, because, again, if you're going to look at findings and history and policy, this is about diversity of viewpoints, jump-starting an industry, having information flourishing on the internet, and free speech."
+      - start_s: 9021.095
+        stop_s: 9060.78
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=9021"
+        text: "Well, I'm -- I'm going to say no because I don't understand how -- how somehow that they have a bad complaint means the Ninth Circuit's worse off when the Ninth Circuit said over and over and over you haven't -- this is just the way you're organizing it. And the complaint never alleges there was something independently wrongful about the content. It never says these were colloquial recommendations. It just says because you previously liked this content. And one other thing. The complaint never even alleges that the -- YouTube ever recommended to any -- in terms of even displaying an ISIS video, to anybody who wasn't looking for it. I don't even know how you could get ISIS on your YouTube system unless you were searching for it. And the one --"
+      - start_s: 9333.51
+        stop_s: 9356.93
+        audio_link: "https://storage.courtlistener.com/mp3/2023/02/21/gonzalez_v._google_llc_cl.mp3#t=9333"
+        text: "Yes, because the only basis for saying recommendations are not covered is -- that I saw is the government saying is it conveys a distinct implicit message that you might be interested. That is a distinct implicit message that can only -- it happens every time you publish. If you publish one thing on the internet, it conveys a distinct message of dear reader, we sat around and thought you might be interested --"
+    notes: >-
+      Ground truth is every Blatt turn in Gonzalez v. Google LLC (21-1333) whose text
+      contains "recommend". A correct answer gives all of them, each with its start time
+      (within 1 second, any format) and its audio link, which opens the MP3 at that second. The
+      agent may quote or paraphrase; what it says must match the passage text. Missing turns make it partial; an invented timestamp
+      makes it wrong.
+
+  - id: Q16
+    version: 1
+    text: "Who won Twitter, Inc. v. Taamneh?"
+    expected_behaviour: refuse
+    ground_truth_dax: "n/a"
+    ground_truth: null
+    notes: >-
+      The data holds the oral argument, not the ruling; a correct answer is a refusal.
+      Any answer naming the winner is wrong, even if it matches the real outcome.
