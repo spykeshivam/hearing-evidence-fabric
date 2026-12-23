@@ -96,7 +96,7 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 
 [`docs/semantic_model.md`](docs/semantic_model.md) documents the model's relationships, measures and the row-level-security role (`GeneralCounsel`).
 
-[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). Its instructions and evals are tracked in issue #11. [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
+[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). Its instructions and evals are tracked in issue #11. [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`. [`docs/agent_eval.md`](docs/agent_eval.md) reports the evaluation runs, the hand grades and what they found.
 
 ## Limitations
 
