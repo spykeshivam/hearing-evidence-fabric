@@ -19,7 +19,7 @@ Direct Lake reads the gold Delta tables in OneLake directly, with no import copy
 | `dim_case` | Dimension | One case (docket). Holds `is_restricted`, the RLS flag. |
 | `dim_hearing` | Dimension | One oral argument, with its MP3 link and durations. The dataset has one hearing per case. |
 | `dim_speaker` | Dimension | One person (justice or advocate), case-independent, plus an `Unknown` row with key -1. |
-| `gold_evidence_index` | Serving table | One utterance, denormalised for search: text, speaker, side, a timestamped `audio_link` and an `evidence_hash`. |
+| `gold_evidence_index` | Serving table | One utterance, denormalised for search: text, speaker, side, a timestamped `audio_link` and an `evidence_hash` (sha2-256 of docket, speaker id, side, start, stop and text). |
 
 The grain of each table is set in [`nb_03_gold`](../fabric/nb_03_gold.Notebook/notebook-content.py).
 

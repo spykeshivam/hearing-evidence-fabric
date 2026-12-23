@@ -21,6 +21,23 @@ Template:
 
 ---
 
+## 2026-12-23: evidence_hash includes the speaker and the side (issue #80)
+
+**Decision:** `nb_03_gold` builds `gold_evidence_index.evidence_hash` as the sha2-256 of
+`docket`, `speaker_id`, `side`, `start_s`, `stop_s` and `text`, joined with `|`.
+
+**Why:** A piece of evidence is a quote plus who said it and for which side. The hash is
+the snippet's fingerprint, so re-attributing a quote to another speaker, or a speaker to
+another side, must change it, as a change to the words or the timing does.
+
+**Alternatives considered:** `speaker_key` in place of `speaker_id`; `speaker_key` is -1 for
+every unresolved speaker, so two unresolved speakers would hash alike. `speaker_id` is the
+Oyez id and stays distinct.
+
+**Result:** Every existing `evidence_hash` value changes on the next gold build. This is
+expected, because the hash has two more inputs. The quotes, timings and speakers stay the
+same.
+
 ## 2026-12-22: Deduplicate agent_eval_results once; cell 5 refuses a repeated run (issues #78, #80)
 
 **Decision:** `lh_gold.ops.agent_eval_results` held run
