@@ -91,10 +91,11 @@ the measures.
 
 ## 6. Security
 
-The role `GeneralCounsel` (`roles/GeneralCounsel.tmdl`) has read permission and one table filter:
+The role `GeneralCounsel` (`roles/GeneralCounsel.tmdl`) has read permission and two table filters:
 
 ```dax
 dim_case: [is_restricted] == false()
+dim_hearing: LOOKUPVALUE(dim_case[is_restricted], dim_case[docket], dim_hearing[docket]) == FALSE()
 ```
 
 How the filter flows:
@@ -103,11 +104,16 @@ How the filter flows:
 - `fact_utterance` follows through `case_key`, so restricted turns drop out of every measure,
   including the denominator of Share of Hearing.
 - `gold_evidence_index` follows through `docket`, so restricted snippets drop out of search.
-- `dim_hearing` and `dim_speaker` sit on the "one" side of single-direction relationships to
-  the fact, so the role leaves them unfiltered. `dim_hearing` lists every hearing's `docket`
-  and `mp3_url`, restricted cases included.
+- `dim_hearing` sits on the "one" side of a single-direction relationship to the fact, so the
+  `dim_case` filter does not reach it. Its own filter looks up each hearing's case and keeps
+  only unrestricted ones, so restricted hearings' `docket` and `mp3_url` (the full recording)
+  are hidden. If the lookup finds no case row, it returns blank, and `==` treats blank as
+  unequal to `FALSE()`, so the hearing stays hidden.
+- `dim_speaker` is unfiltered: it lists people, case-independent.
 
-The role has no members. It is checked with "Test as role" in Fabric.
+The role has no members. It is checked with "Test as role" in Fabric. The `dim_hearing`
+filter has not yet been tested there (issue
+[#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)).
 
 Limit: RLS applies to users with Viewer access or read permission on the model. Workspace
 Admin, Member and Contributor users see every row.
@@ -121,7 +127,7 @@ reviewed in pull requests like any other code. The model's logic isn't hidden in
 | --- | --- |
 | `tables/*.tmdl` | One file per table: columns, types, hidden flags, measures, Direct Lake partition |
 | `relationships.tmdl` | The relationships between tables |
-| `roles/GeneralCounsel.tmdl` | The RLS role and its table filter |
+| `roles/GeneralCounsel.tmdl` | The RLS role and its table filters |
 | `expressions.tmdl` | The Direct Lake source: OneLake path of `lh_gold` |
 | `model.tmdl` | Model settings and the list of tables and roles |
 | `database.tmdl` | Compatibility level |
