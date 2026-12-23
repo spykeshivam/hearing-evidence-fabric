@@ -54,6 +54,7 @@
 # 
 # **Run**: default lakehouse `lh_silver`, Run all, after a passing silver run. The first cell sets `RUN_ID`.
 
+
 # CELL ********************
 
 """
@@ -76,7 +77,6 @@ print("run:", RUN_ID)
 # META   "language": "python",
 # META   "language_group": "synapse_pyspark"
 # META }
-
 
 # CELL ********************
 
@@ -132,8 +132,7 @@ part = spark.table(f"{SLV}.slv_case_participant")
 # input that row-level security reads: changing a row changes who sees the matter.
 access = spark.createDataFrame([("23-970", True), ("21-1496", True)],
                                "docket string, is_restricted boolean")
-access.withColumn("_run_id", F.lit(RUN_ID)).write.mode("overwrite").option("overwriteSchema", "true") \
-    .format("delta").saveAsTable(f"{GLD}.ref_matter_access")
+
 
 # dim_case: one row per case (docket). Unlisted matters default to unrestricted.
 dim_case = (hearing.join(access, "docket", "left")
@@ -155,13 +154,13 @@ dim_speaker = (part.select("speaker_id", "speaker_name", "role").dropDuplicates(
                .unionByName(unknown))   # “ByName”: the two tables are matched by column name, not by position.
                                         # eg. lines up speaker_name with speaker_name
 
-for name, df in [("dim_case", dim_case), ("dim_hearing", dim_hearing), ("dim_speaker", dim_speaker)]:
-    df = df.withColumn("_run_id", F.lit(RUN_ID))   # lineage: which run built it
-    df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{GLD}.{name}")
-    print(name, spark.table(f"{GLD}.{name}").count())
-display(spark.table(f"{GLD}.dim_case"))
-display(spark.table(f"{GLD}.dim_hearing"))
-display(spark.table(f"{GLD}.dim_speaker"))
+
+# Validate before write: stamp lineage and cache; nothing is written until the checks pass.
+ref_matter_access = access.withColumn("_run_id", F.lit(RUN_ID)).cache()
+dim_case    = dim_case.withColumn("_run_id", F.lit(RUN_ID)).cache()
+dim_hearing = dim_hearing.withColumn("_run_id", F.lit(RUN_ID)).cache()
+dim_speaker = dim_speaker.withColumn("_run_id", F.lit(RUN_ID)).cache()
+display(dim_case); display(dim_hearing); display(dim_speaker)
 
 # METADATA ********************
 
@@ -212,12 +211,9 @@ gold_evidence_index = (base.drop("speaker_name")
             F.sha2(F.concat_ws("|", "docket", "speaker_id", "side", "start_s", "stop_s", "text"),
                    256).alias("evidence_hash")))
 
-# Overwrite with deterministic keys = idempotent rebuild; MERGE on the keys is the incremental option.
-for name, df in [("fact_utterance", fact_utterance), ("gold_evidence_index", gold_evidence_index)]:
-    df = df.withColumn("_run_id", F.lit(RUN_ID))   # lineage: which run built it
-    df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{GLD}.{name}")
-    print(name, spark.table(f"{GLD}.{name}").count())
-display(spark.table(f"{GLD}.gold_evidence_index").limit(10))
+fact_utterance = fact_utterance.withColumn("_run_id", F.lit(RUN_ID)).cache()
+gold_evidence_index = gold_evidence_index.withColumn("_run_id", F.lit(RUN_ID)).cache()
+display(gold_evidence_index.limit(10))
 
 # METADATA ********************
 
@@ -244,7 +240,11 @@ def record(check_id, table, ok, observed, expected, severity="error"):
     results.append((check_id, "gold", table, "PASS" if ok else "FAIL",
                     str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
 
-g = lambda t: spark.table(f"{GLD}.{t}")
+# Checks run on the built DataFrames, before anything is written.
+built = {"dim_case": dim_case, "dim_hearing": dim_hearing, "dim_speaker": dim_speaker,
+         "fact_utterance": fact_utterance, "gold_evidence_index": gold_evidence_index,
+         "ref_matter_access": ref_matter_access}
+g = lambda t: built[t]
 
 # Uniqueness: a surrogate key must identify exactly one row
 for t, k in [("dim_case", "case_key"), ("dim_hearing", "hearing_key"), ("dim_speaker", "speaker_key"),
@@ -283,6 +283,25 @@ display(out)
 failed = [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]
 if failed:
     raise AssertionError(f"Gold verification failed: {failed}")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+"""
+publish.
+Validate before write: runs only if the checks cell raised nothing, so Power BI and the data
+agent (Direct Lake) only ever read a build that passed. A failed run leaves the previous gold
+tables in place. The six writes are separate, not one atomic step.
+"""
+for name, df in built.items():
+    df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{GLD}.{name}")
+    print(name, spark.table(f"{GLD}.{name}").count())
 
 # METADATA ********************
 
