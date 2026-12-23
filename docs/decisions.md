@@ -21,6 +21,25 @@ Template:
 
 ---
 
+## 2026-12-23: Silver and gold check their tables before writing them (issue #80)
+
+**Decision:** `nb_02_silver` and `nb_03_gold` build every table as a cached DataFrame, run
+the checks on those DataFrames, and write the tables in a separate publish cell. The publish
+cell runs only if the checks cell raised nothing, so a failing run leaves the previous
+tables in place. `dq_results` is written before the checks cell raises, so the next
+layer's gate sees the failure.
+
+**Why:** The Direct Lake semantic model and the data agent read gold directly. Checking
+after the write would publish a failing build to them before the run stops (issue #80,
+item 1).
+
+**Alternatives considered:** Full write-audit-publish with staging tables and a swap; it
+adds a second set of tables to manage. `RESTORE TABLE ... TO VERSION AS OF` after a failed
+check; readers can see the failing build until the restore runs.
+
+**Result:** (fill in after the first Fabric run) Limit: each table is written separately,
+so a failure during the publish cell can leave some tables new and some previous.
+
 ## 2026-12-23: A judge failure is recorded as judge_error, never as a fail (issues #77, #78)
 
 **Decision:** When the eval judge replies with neither Yes nor No (`evaluation_judgement` is
