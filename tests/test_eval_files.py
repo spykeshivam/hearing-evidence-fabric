@@ -1,11 +1,13 @@
 """Checks that the data-agent eval files in eval/ are well formed.
 
 questions.yaml holds the questions and their ground truth; results.csv logs each run
-of the agent against them. These tests catch typos and broken references before
+of the agent against them; runs/agent_eval_results.csv is the export of the notebook
+runs, one row per question per run. These tests catch typos and broken references before
 they reach a run, so every result row points at a real question.
 """
 
 import csv
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ import yaml
 EVAL_DIR = Path(__file__).resolve().parents[1] / "eval"
 QUESTIONS = EVAL_DIR / "questions.yaml"
 RESULTS = EVAL_DIR / "results.csv"
+EXPORT = EVAL_DIR / "runs" / "agent_eval_results.csv"
 
 REQUIRED_FIELDS = {
     "id",
@@ -36,6 +39,19 @@ RESULTS_HEADER = [
     "agent_dax",
     "verdict",
     "rationale",
+    "data_fingerprint",
+]
+EXPORT_HEADER = [
+    "question_id",
+    "question_version",
+    "evaluation_id",
+    "run_timestamp",
+    "evaluation_message",
+    "evaluation_judgement",
+    "execution_time_sec",
+    "bank_sha",
+    "agent_version",
+    "judge_version",
     "data_fingerprint",
 ]
 
@@ -102,6 +118,28 @@ def test_results_header_matches():
     """results.csv starts with the exact column list, in order."""
     header, _ = read_results()
     assert header == RESULTS_HEADER
+
+
+def read_export():
+    """Return runs/agent_eval_results.csv as a header list and a list of row dicts."""
+    with open(EXPORT, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        return reader.fieldnames, list(reader)
+
+
+def test_export_header_matches():
+    """The agent_eval_results export has the exact column list, with no answer text."""
+    header, _ = read_export()
+    assert header == EXPORT_HEADER
+
+
+def test_export_has_one_row_per_question_per_run():
+    """Every run in the export has 16 rows, one per question."""
+    _, rows = read_export()
+    per_run = Counter(row["evaluation_id"] for row in rows)
+    assert per_run and set(per_run.values()) == {16}, per_run
+    pairs = Counter((row["evaluation_id"], row["question_id"]) for row in rows)
+    assert max(pairs.values()) == 1, "a question appears twice in one run"
 
 
 def test_result_rows_reference_questions_and_valid_verdicts(questions):

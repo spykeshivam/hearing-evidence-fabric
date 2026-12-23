@@ -180,7 +180,9 @@ words) every metric is computed from. Side depends on the case, so it is resolve
 (docket, speaker_id) and stored on the fact.
 gold_evidence_index is a deliberately denormalised serving table for search: one row per
 utterance with the text, who said it, for which side, and a link to the exact second of
-the audio. evidence_hash fingerprints each snippet so any later change is detectable.
+the audio. evidence_hash is the sha2-256 of docket, speaker_id, side, start_s, stop_s and
+text joined with "|": it fingerprints each snippet and who said it for which side, so any
+later change to the words, the timing or the attribution is detectable.
 """
 turn = spark.table(f"{SLV}.slv_turn")
 
@@ -207,7 +209,8 @@ gold_evidence_index = (base.drop("speaker_name")
             # Media-fragment link: a browser opens the MP3 at this second
             F.concat("mp3_url", F.lit("#t="), F.floor("start_s").cast("string")).alias("audio_link"),
             "is_restricted",
-            F.sha2(F.concat_ws("|", "docket", "start_s", "stop_s", "text"), 256).alias("evidence_hash")))
+            F.sha2(F.concat_ws("|", "docket", "speaker_id", "side", "start_s", "stop_s", "text"),
+                   256).alias("evidence_hash")))
 
 # Overwrite with deterministic keys = idempotent rebuild; MERGE on the keys is the incremental option.
 for name, df in [("fact_utterance", fact_utterance), ("gold_evidence_index", gold_evidence_index)]:

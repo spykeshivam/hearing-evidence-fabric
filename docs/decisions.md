@@ -21,13 +21,51 @@ Template:
 
 ---
 
+## 2026-12-23: A judge failure is recorded as judge_error, never as a fail (issues #77, #78)
+
+**Decision:** When the eval judge replies with neither Yes nor No (`evaluation_judgement` is
+None in `lh_gold.ops.agent_eval_results`), the row is recorded as `judge_error` in
+`docs/agent_eval.md`. A `judge_error` row is left out of judge agreement and of any score,
+and never counts as a failed answer. For agreement, the hand grades `correct` and
+`refused_ok` map to Yes, and `partial` and `wrong` map to No.
+
+**Why:** A judge error says nothing about the answer. The SDK reads the verdict by substring
+search and returns None when the reply holds neither word (issue #77). Every None in the
+three graded runs is the data agent refusing the grading prompt ("There's content here I
+can't work with ..."), and 6 of the 7 fall on answers graded `correct` by hand. Counting
+them as fails would mark correct answers as failures.
+
+**Alternatives considered:** Counting a judge error as a fail, as a strict score would; it
+penalises the agent for the judge's failure. Retrying the judge on each error; nb_04 has no
+retry step yet, and it is listed under Next in `docs/agent_eval.md`.
+
+**Result:** Judge errors per graded run: 1 (SDK-2), 2 (SDK-3), 4 (SDK-4).
+
+## 2026-12-23: evidence_hash includes the speaker and the side (issue #80)
+
+**Decision:** `nb_03_gold` builds `gold_evidence_index.evidence_hash` as the sha2-256 of
+`docket`, `speaker_id`, `side`, `start_s`, `stop_s` and `text`, joined with `|`.
+
+**Why:** A piece of evidence is a quote plus who said it and for which side. The hash is
+the snippet's fingerprint, so re-attributing a quote to another speaker, or a speaker to
+another side, must change it, as a change to the words or the timing does.
+
+**Alternatives considered:** `speaker_key` in place of `speaker_id`; `speaker_key` is -1 for
+every unresolved speaker, so two unresolved speakers would hash alike. `speaker_id` is the
+Oyez id and stays distinct.
+
+**Result:** Every existing `evidence_hash` value changes on the next gold build. This is
+expected, because the hash has two more inputs. The quotes, timings and speakers stay the
+same.
+
 ## 2026-12-22: Deduplicate agent_eval_results once; cell 5 refuses a repeated run (issues #78, #80)
 
 **Decision:** `lh_gold.ops.agent_eval_results` held run
 `c20a8f4e-8ee6-45d9-b732-16c4612717d5` twice, because cell 5 of `nb_04_agent_eval` ran
 twice (64 rows, expected 48). The table was deduplicated once in Fabric with
-`dropDuplicates` and an overwrite; the earlier version stays in Delta history. Cell 5 now
-refuses to append an `evaluation_id` that is already in the table.
+`dropDuplicates` and an overwrite; the earlier version stays in Delta history. Cell 5
+refuses to append an `evaluation_id` that is already in the table: it raises an
+`AssertionError` naming the id and writes nothing.
 
 **Why:** Each run must count once in any score over the table, and a re-run of the last
 cell is an easy mistake in a notebook run by hand.
@@ -52,7 +90,28 @@ versions.
 **Alternatives considered:** The SDK's default judge prompt; it has none of the bank's
 grading rules.
 
-**Result:** (fill in after the first critic-v1 run)
+**Result:** First `critic-v1` run, SDK-4 (2026-12-22, `ed915011`): the judge agreed with the
+hand grades on 12 of 12 verdicts and failed to give a verdict on 4 of 16 questions (Q3, Q4,
+Q13, Q15), against 1 and 2 in the two runs with the default prompt. Details in
+`docs/agent_eval.md`.
+
+## 2026-12-21: Q9 reworded to version 2 to match its ground truth (issues #73, #78)
+
+**Decision:** Q9 v1 asked "Which justice asked the first question in each hearing?". Q9 v2
+asks "In each hearing, which justice was the first to speak after the petitioner's counsel
+began arguing?". The ground truth and its DAX stay the same, and the notes say the turn
+counts whether or not it is phrased as a question. The bank at `530e1dd` holds v2.
+
+**Why:** The ground truth is the first bench turn after the first petitioner turn (the same
+opening rule as Q8). In run SDK-2 the agent answered the v1 wording literally and matched 14
+of 17 hearings; the 3 differences came from the question asking for a "question". The
+question and its ground truth disagreed, so the answer key was at fault, and the judge's No
+on Q9 was the run's one disagreement with the hand grades.
+
+**Alternatives considered:** Changing the ground truth to the first bench turn phrased as a
+question; that needs a rule for what counts as a question, and the turns hold no such label.
+
+**Result:** SDK-3 matched 17 of 17 on Q9 v2; SDK-4 also answered it correctly.
 
 ## 2026-12-20: Agent evals run in a notebook with an LLM judge, on a pinned bank (issue #11)
 
@@ -90,6 +149,14 @@ second run:
   instead of refusing; Q8 returns blank). Q7 is correct: the agent derived turn length from
   `stop_s - start_s`.
 
+Agreement between the judge and the hand grades, over the three graded runs (partial counts
+as No; judge errors left out; per-question grid in `docs/agent_eval.md`):
+
+- SDK-2 (`c20a8f4e`, default judge): 14 of 15, 1 judge error. The disagreement is Q9 v1,
+  where the ground truth's wording was at fault.
+- SDK-3 (`17fdfe9d`, default judge): 14 of 14, 2 judge errors.
+- SDK-4 (`ed915011`, `critic-v1`): 12 of 12, 4 judge errors.
+
 SDK notes:
 
 - `sandbox` runs the draft agent with no publish.
@@ -97,7 +164,8 @@ SDK notes:
 - Without `output_path`, the SDK writes to its own `eval_result` schema.
 - The steps table's `dax` is empty for semantic-model sources.
 
-Open: the judge's scale (yes, no, unclear) differs from the verdict codes in `results.csv`.
+The judge's Yes, No and judge_error map onto the verdict codes as set in the 2026-12-23
+judge_error entry.
 
 ## 2026-12-19: Every layer writes its checks to an ops schema (issue #56)
 

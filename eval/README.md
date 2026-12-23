@@ -6,6 +6,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 
 - `questions.yaml`: the questions. Each has an `id`, a `version`, the question `text`, the `expected_behaviour` (`answer` or `refuse`), the `ground_truth_dax` query, the structured `ground_truth` and `notes` on how to grade it.
 - `results.csv`: one row per question per run.
+- `runs/agent_eval_results.csv`: export of `lh_gold.ops.agent_eval_results`, one row per question per notebook run, without the answer text. [`docs/agent_eval.md`](../docs/agent_eval.md) reports these runs and their hand grades.
 
 ## Automated run (`nb_04_agent_eval`)
 
@@ -16,9 +17,16 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 3. Sends every question to the draft (sandbox) agent. An LLM judge grades each answer against `expected_answer` with the rules in `CRITIC_PROMPT` (cell 2), passed to the SDK as `critic_prompt`.
 4. Writes the verdicts to `lh_gold.ops.agent_eval_output` and the agent's steps to `lh_gold.ops.agent_eval_output_steps`. The steps table records the tool calls and restated questions; the generated DAX is not visible, so its `dax` column stays empty. `OUTPUT_PATH` in cell 2 sets the location (`Tables/<schema>/<table>`).
 5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
-6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`), `judge_version` (`JUDGE_VERSION`) and `data_fingerprint`.
+6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`), `judge_version` (`JUDGE_VERSION`) and `data_fingerprint`. A run is written once: if the table already holds its `evaluation_id`, the cell raises an `AssertionError` and writes nothing.
 
 To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`. When `CRITIC_PROMPT` changes, bump `JUDGE_VERSION` (`critic-v1`, `critic-v2`, ...). When the agent changes, set `AGENT_VERSION` to `<label>@<SHA>`, where the SHA is the last `fabric-sync` commit that changed `fabric/da_hearing_evidence.DataAgent` (issue #76 derives it automatically).
+
+### Writing `CRITIC_PROMPT`
+
+The SDK's judge is the data agent itself: after each answer, it receives the critic prompt as a follow-up message in the same conversation (issue #77).
+
+- The SDK fills the prompt with Python's `str.format`, so it may use only two placeholders: `{query}` (the question) and `{expected_answer}`. Any other `{...}` breaks the call (`{actual_answer}` raises `KeyError`). The agent's answer is the previous message in the conversation.
+- The SDK reads the verdict by substring: a reply containing "no" anywhere scores No, otherwise "yes" scores Yes, otherwise the verdict is None (recorded as `judge_error`). The judge's reply must therefore be one word, Yes or No; `CRITIC_PROMPT` ends with "Answer Yes or No."
 
 ## Adding a run by hand
 

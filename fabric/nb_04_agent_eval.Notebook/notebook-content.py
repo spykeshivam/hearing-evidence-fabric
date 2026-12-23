@@ -172,8 +172,20 @@ print(details.columns.tolist())
 """Appends one row per question to lh_gold.ops.agent_eval_results, stamped with the
 four versions a result depends on: the bank (BANK_SHA), the agent (AGENT_VERSION), the 
 judge and the data (the latest Delta version of lh_gold.dbo.fact_utterance, as data_fingerprint).
+If the table already holds rows for this evaluation_id, it raises an AssertionError naming
+the id and writes nothing.
 """
 from pyspark.sql import functions as F
+
+# Idempotent append: a run is written once. A second write of the same evaluation_id
+# would count that run twice in every score over the table, so the cell stops here.
+if spark.catalog.tableExists("lh_gold.ops.agent_eval_results"):
+    already = (spark.table("lh_gold.ops.agent_eval_results")
+                    .where(F.col("evaluation_id") == str(evaluation_id))
+                    .limit(1).count())
+    if already:
+        raise AssertionError(f"evaluation_id {evaluation_id} is already in "
+                             "lh_gold.ops.agent_eval_results; nothing written")
 
 data_version = (spark.sql("DESCRIBE HISTORY lh_gold.dbo.fact_utterance")
                      .agg(F.max("version")).first()[0])     # latest commit = the data the agent read
