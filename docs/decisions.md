@@ -26,8 +26,9 @@ Template:
 **Decision:** `lh_gold.ops.agent_eval_results` held run
 `c20a8f4e-8ee6-45d9-b732-16c4612717d5` twice, because cell 5 of `nb_04_agent_eval` ran
 twice (64 rows, expected 48). The table was deduplicated once in Fabric with
-`dropDuplicates` and an overwrite; the earlier version stays in Delta history. Cell 5 now
-refuses to append an `evaluation_id` that is already in the table.
+`dropDuplicates` and an overwrite; the earlier version stays in Delta history. Cell 5
+refuses to append an `evaluation_id` that is already in the table: it raises an
+`AssertionError` naming the id and writes nothing.
 
 **Why:** Each run must count once in any score over the table, and a re-run of the last
 cell is an easy mistake in a notebook run by hand.

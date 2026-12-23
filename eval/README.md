@@ -16,7 +16,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 3. Sends every question to the draft (sandbox) agent. An LLM judge grades each answer against `expected_answer` with the rules in `CRITIC_PROMPT` (cell 2), passed to the SDK as `critic_prompt`.
 4. Writes the verdicts to `lh_gold.ops.agent_eval_output` and the agent's steps to `lh_gold.ops.agent_eval_output_steps`. The steps table records the tool calls and restated questions; the generated DAX is not visible, so its `dax` column stays empty. `OUTPUT_PATH` in cell 2 sets the location (`Tables/<schema>/<table>`).
 5. Shows the run summary and each question's details, joined back to its `id` and `version` by question text.
-6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`), `judge_version` (`JUDGE_VERSION`) and `data_fingerprint`.
+6. Appends one row per question to `lh_gold.ops.agent_eval_results`, stamped with `bank_sha` (`BANK_SHA`), `agent_version` (`AGENT_VERSION`, same format as in `results.csv`), `judge_version` (`JUDGE_VERSION`) and `data_fingerprint`. A run is written once: if the table already holds its `evaluation_id`, the cell raises an `AssertionError` and writes nothing.
 
 To run a new bank, set `BANK_SHA` to the last commit that changed `questions.yaml`. When `CRITIC_PROMPT` changes, bump `JUDGE_VERSION` (`critic-v1`, `critic-v2`, ...). When the agent changes, set `AGENT_VERSION` to `<label>@<SHA>`, where the SHA is the last `fabric-sync` commit that changed `fabric/da_hearing_evidence.DataAgent` (issue #76 derives it automatically).
 
