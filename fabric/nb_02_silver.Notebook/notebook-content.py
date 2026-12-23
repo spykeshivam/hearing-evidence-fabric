@@ -201,25 +201,13 @@ slv_turn = (
     .withColumn("_run_id", F.lit(RUN_ID))                           # lineage: which run built it
 )
 
-# Overwrite = an idempotent(re-running gives the same result) full rebuild from bronze
-# replaces the whole slv_turn table with what you just built.
-# Fine at this size; at scale, an incremental MERGE on the natural key replaces it.
-slv_turn.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{SLV}.slv_turn")
-display(spark.table(f"{SLV}.slv_turn").groupBy("docket").count())
 
-# METADATA ********************
+# Validate before write: cache the built rows so the checks and the later write use the
+# same data (Spark is lazy; without a cache the write would recompute it from bronze).
+slv_turn = slv_turn.cache()
+display(slv_turn.groupBy("docket").count())
 
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
 
-# CELL ********************
-
-df = spark.table(f"{SLV}.slv_turn")
-print(f"=== {SLV}.slv_turn: {df.count()} rows | grain/columns: {df.columns}")
-# Lineage columns are hidden in the preview; they stay in the table
-display(df.limit(10))
 
 # METADATA ********************
 
@@ -281,23 +269,8 @@ oyez_case = (latest("brz_oyez_case").select(
 slv_hearing = (oyez_case.join(cl_audio, "docket").join(measured, "docket")   # inner joins = gate holds
                .withColumn("_processed_at", F.current_timestamp())
                .withColumn("_run_id", F.lit(RUN_ID)))
-slv_hearing.write.mode("overwrite").option("overwriteSchema", "true") \
-    .format("delta").saveAsTable(f"{SLV}.slv_hearing")
-display(spark.table(f"{SLV}.slv_hearing").groupBy("docket").count())
-
-# METADATA ********************
-
-# META {
-# META   "language": "python",
-# META   "language_group": "synapse_pyspark"
-# META }
-
-# CELL ********************
-
-df = spark.table(f"{SLV}.slv_hearing")
-print(f"=== {SLV}.slv_hearing: {df.count()} rows | grain/columns: {df.columns}")
-# Lineage columns are hidden in the preview; they stay in the table
-display(df.limit(10))
+slv_hearing = slv_hearing.cache()
+display(slv_hearing.groupBy("docket").count())
 
 # METADATA ********************
 
@@ -357,11 +330,10 @@ slv_case_participant = (advocates.unionByName(justices)
     .dropDuplicates(["docket", "speaker_id"])          # grain guard: one row per person per case
     .withColumn("_processed_at", F.current_timestamp())
     .withColumn("_run_id", F.lit(RUN_ID)))
-slv_case_participant.write.mode("overwrite").option("overwriteSchema", "true") \
-    .format("delta").saveAsTable(f"{SLV}.slv_case_participant")
+slv_case_participant = slv_case_participant.cache()
 
 # Resolution rate: share of turns whose speaker is a known participant of that case.
-turns = spark.table(f"{SLV}.slv_turn")
+turns = slv_turn
 resolved = turns.join(slv_case_participant.select("docket", "speaker_id"), ["docket", "speaker_id"], "left_semi")
 display(turns.groupBy("docket").count().withColumnRenamed("count", "turns")
         .join(resolved.groupBy("docket").count().withColumnRenamed("count", "resolved"), "docket")
@@ -394,17 +366,17 @@ def record(check_id, table, ok, observed, expected, severity="error"):
                     str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
 
 # Grain (blocking): one row per docket in slv_hearing
-h = spark.table(f"{SLV}.slv_hearing")
+h = slv_hearing
 n, d = h.count(), h.select("docket").distinct().count()
 record("pk_unique_slv_hearing", "slv_hearing", n == d, n, d)
 
 # One aggregate row per hearing: compute in Spark, then bring 4 small rows to the driver.
-stats = (spark.table(f"{SLV}.slv_turn").groupBy("docket").agg(
+stats = (slv_turn.groupBy("docket").agg(
             F.count("*").alias("turns"),
             F.sum(F.when(F.col("stop_s") < F.col("start_s"), 1).otherwise(0)).alias("bad_order"),
             F.max("stop_s").alias("last_stop_s"),
             F.avg(F.col("speaker_name").isNull().cast("int")).alias("null_speaker_rate"))
-         .join(spark.table(f"{SLV}.slv_hearing")
+         .join(slv_hearing
                .select("docket", "measured_duration_s", "reported_duration_s"), "docket"))
 
 for r in stats.collect():
@@ -425,8 +397,8 @@ for r in stats.collect():
            round(r.null_speaker_rate, 3), "<0.05", severity="warn")
 
 # NEW: entity-resolution quality. Every turn's speaker should be a known participant of its case.
-part = spark.table(f"{SLV}.slv_case_participant")
-turns = spark.table(f"{SLV}.slv_turn")
+part = slv_case_participant
+turns = slv_turn
 res = (turns.groupBy("docket").agg(F.count("*").alias("turns"))
        .join(turns.join(part, ["docket", "speaker_id"], "left_semi")   # left_semi = keep the rows of the left table that have a match in the right table. It returns only the left table’s columns.(turns) Nothing is added from part.
              .groupBy("docket").agg(F.count("*").alias("resolved")), "docket", "left")
@@ -449,6 +421,26 @@ display(out.select("check_id", "status", "severity", "observed", "expected"))
 failed = [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]
 if failed:
     raise AssertionError(f"Silver verification failed: {failed}")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+"""
+publish.
+Validate before write: this cell runs only if the checks cell raised nothing, so silver is
+replaced only by a build that passed every blocking check. A failed run leaves the previous
+silver tables in place.
+"""
+for name, df in [("slv_turn", slv_turn), ("slv_hearing", slv_hearing),
+                 ("slv_case_participant", slv_case_participant)]:
+    df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{SLV}.{name}")
+    print(name, spark.table(f"{SLV}.{name}").count())
 
 # METADATA ********************
 
