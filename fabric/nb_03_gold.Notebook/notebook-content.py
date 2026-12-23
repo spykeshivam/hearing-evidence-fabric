@@ -115,8 +115,8 @@ print(f"Silver run {last} passed its blocking checks.")
 dimensions and the matter-access reference.
 
 Dimensions describe the who and what (case, hearing, speaker). Surrogate keys are
-deterministic hashes of natural keys (the identifier the real world already uses. eg. 
-Docket 23-970), so a full rebuild reproduces identical keys and every rerun is 
+deterministic hashes of natural keys (the identifier the real world already uses, for
+example docket 23-970), so a full rebuild reproduces identical keys and every rerun is
 idempotent. Every dimension that a fact can miss carries an "unknown"
 member (key -1), so an unresolved speaker never silently drops a fact row.
 """
@@ -132,7 +132,6 @@ part = spark.table(f"{SLV}.slv_case_participant")
 # input that row-level security reads: changing a row changes who sees the matter.
 access = spark.createDataFrame([("23-970", True), ("21-1496", True)],
                                "docket string, is_restricted boolean")
-
 
 # dim_case: one row per case (docket). Unlisted matters default to unrestricted.
 dim_case = (hearing.join(access, "docket", "left")
@@ -151,9 +150,7 @@ unknown = spark.createDataFrame([(-1, None, "Unknown", "unknown")],
                                 "speaker_key bigint, speaker_id string, speaker_name string, role string")
 dim_speaker = (part.select("speaker_id", "speaker_name", "role").dropDuplicates(["speaker_id"])
                .select(skey("speaker_id").alias("speaker_key"), "speaker_id", "speaker_name", "role")
-               .unionByName(unknown))   # “ByName”: the two tables are matched by column name, not by position.
-                                        # eg. lines up speaker_name with speaker_name
-
+               .unionByName(unknown))   # matches columns by name: speaker_name lines up with speaker_name
 
 # Validate before write: stamp lineage and cache; nothing is written until the checks pass.
 ref_matter_access = access.withColumn("_run_id", F.lit(RUN_ID)).cache()
@@ -299,6 +296,8 @@ Validate before write: runs only if the checks cell raised nothing, so Power BI 
 agent (Direct Lake) only ever read a build that passed. A failed run leaves the previous gold
 tables in place. The six writes are separate, not one atomic step.
 """
+# Overwrite with deterministic keys = an idempotent rebuild: rerunning gives the same tables.
+# MERGE on the keys is the incremental option.
 for name, df in built.items():
     df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{GLD}.{name}")
     print(name, spark.table(f"{GLD}.{name}").count())
