@@ -1,7 +1,7 @@
 # CLAUDE.md: Hearing Evidence (Fabric legal-audio POC)
 
 ## Who and how to work with me
-- I'm Shiv, a research engineer (Windows, VS Code, PowerShell). Goal: a portfolio project for AI/data engineering interviews. LEARNING is the main aim.
+- I'm Shiv, a research engineer (Windows, VS Code, PowerShell). Goal: a portfolio project in AI and data engineering. LEARNING is the main aim.
 - I want to understand each piece before it is built. Explain concepts briefly in plain words, one small step at a time (90 min max per task), then check my understanding.
 - Be direct. Push back on bad ideas. Mark anything preview, unverified or paid.
 - Hands-on UI for the Fabric part. AWS setup and data fetching can be scripted.
@@ -41,7 +41,8 @@ Seventeen tech-related Supreme Court oral arguments (terms 2010 to 2024, 6,061 s
 - Keep a running log in docs/decisions.md.
 
 ## Current state
-Done: uv, ruff, pytest and CI in place; AWS bucket, uploader and CourtListener token tested; scripts/fetch_and_stage.py fetches the four hearings, writes a sha256 manifest and uploads to S3; workspace ws-hearing-evidence-dev on the paused F2 capacity, with three lakehouses and an S3 shortcut at Files/he-raw; nb_01_bronze_ingest, nb_02_silver and nb_03_gold built and running end to end; sm_hearing_evidence (Direct Lake) and rpt_hearing_evidence built over gold; da_hearing_evidence (data agent, preview) over sm_hearing_evidence with every gold table selected and no instructions yet (prompts and evals: issue #11).
+Done: uv, ruff, pytest and CI in place; scripts/fetch_and_stage.py fetches the 29 candidate dockets in config/hearings.yaml (17 with audio), writes a sha256 manifest and uploads to S3; workspace ws-hearing-evidence-dev on the paused F2 capacity, with three lakehouses and an S3 shortcut at Files/he-raw; nb_01_bronze_ingest, nb_02_silver and nb_03_gold run end to end on 17 hearings (6,061 turns), and silver and gold check their tables before writing them; sm_hearing_evidence (Direct Lake, GeneralCounsel RLS role) and rpt_hearing_evidence over gold; da_hearing_evidence (data agent, preview) over sm_hearing_evidence with every gold table selected and no instructions; nb_04_agent_eval runs the 16-question bank in eval/, and docs/agent_eval.md reports six graded runs (SDK-2 to SDK-7).
+Open: the GeneralCounsel filter on dim_hearing is untested in Fabric (#47); agent instructions (#92); eval question wording (#88), judge prompt (#91), restricted-user test (#89) and model recording (#90); pipeline orchestration (#40).
 Note: the project folder still sits inside OneDrive; move it to C:\dev.
 
 ## Working agreement
