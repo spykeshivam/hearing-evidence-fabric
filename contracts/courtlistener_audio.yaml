@@ -16,10 +16,8 @@ licence:
     not CourtListener's.
 classification: public record; no private or sealed audio
 refresh: manual, per batch
+# Documentation only: no code reads or enforces required_provenance_fields.
 required_provenance_fields: [source_url, retrieved_at, sha256, licence_id]
-quality_expectations:
-  min_rows_per_batch: 1
-  min_sample_rate_hz: 16000
 # schema: every listed field must be present. Fields silver reads keep a strict type
 # (audio_meta.duration, audio_meta.local_path_mp3); every other field may be null.
 # Unlisted fields pass through `additionalProperties: true`. Check docs/decisions.md,
