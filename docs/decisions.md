@@ -37,7 +37,18 @@ through `mp3_url`, the same evidence the role hides as text.
 **Alternatives considered:** Hiding `mp3_url` in the model; it would remove the audio link
 for everyone, unrestricted hearings included.
 
-**Result:** Not yet tested in Fabric with "Test as role" (issue #47).
+**Result:** Tested on 2026-12-24 by querying `sm_hearing_evidence` from a notebook with
+`sempy.fabric.evaluate_dax`, with and without `role="GeneralCounsel"` ("Test as role" in the
+Fabric UI does not support this model's Single Sign-On). The role hides 21-1496 and 23-970:
+
+| | Owner | GeneralCounsel |
+| --- | --- | --- |
+| Hearings | 17 | 15 |
+| Cases | 17 | 15 |
+| Speaker turns | 6,061 | 5,005 |
+| Evidence index rows | 6,061 | 5,005 |
+
+The test cell was not kept in a notebook (issue #47).
 
 ## 2026-12-23: Eval Q8 and Q10 are graded on the question as asked (issues #87, #88)
 

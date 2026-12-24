@@ -111,9 +111,19 @@ How the filter flows:
   unequal to `FALSE()`, so the hearing stays hidden.
 - `dim_speaker` is unfiltered: it lists people, case-independent.
 
-The role has no members. It is checked with "Test as role" in Fabric. The `dim_hearing`
-filter has not yet been tested there (issue
-[#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)).
+The role has no members. It was tested on 2026-12-24 by querying `sm_hearing_evidence` from a
+notebook with `sempy.fabric.evaluate_dax`, with and without `role="GeneralCounsel"` (issue
+[#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)). "Test as role" in the
+Fabric UI does not work for this model, because it does not support Single Sign-On.
+
+| | Owner | GeneralCounsel |
+| --- | --- | --- |
+| Hearings | 17 | 15 |
+| Cases | 17 | 15 |
+| Speaker turns | 6,061 | 5,005 |
+| Evidence index rows | 6,061 | 5,005 |
+
+The role hides 21-1496 and 23-970, the two restricted matters, from every table.
 
 Limit: RLS applies to users with Viewer access or read permission on the model. Workspace
 Admin, Member and Contributor users see every row.
