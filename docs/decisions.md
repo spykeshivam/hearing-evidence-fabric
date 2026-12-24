@@ -368,6 +368,8 @@ case in the current dataset needs it.
 
 **Result:** Revisit when a multi-hearing case is added to the dataset. See issue #33.
 
+Still true at 17 hearings: the 2026-11-13 scope rule admits only cases with one argument.
+
 ---
 
 ## 2026-10-30: fetch_and_stage.py loads CL_TOKEN/HE_BUCKET from .env automatically
@@ -422,9 +424,8 @@ the exact drift risk this decision removes. `jsonschema` is not confirmed presen
 in the default Fabric Spark runtime, so the notebook cell installs it with
 `%pip install jsonschema -q`; unverified until run in Fabric.
 
-**Result:** _pending — run `fetch_and_stage.py`, confirm `Files/he-raw/_contracts/*.yaml`
-appears via the shortcut, pull the notebook update into the Fabric workspace from
-`fabric-sync`, and run it to confirm the `%pip install` and the new `dq_results` rows._
+**Result:** Done. Bronze validates every raw payload against its contract; the 2026-11-13
+entry records the failures it found, and the 2026-11-16 run passed.
 
 ---
 
@@ -434,7 +435,8 @@ appears via the shortcut, pull the notebook update into the Fabric workspace fro
 
 **Why:** 21-1333 and 21-1496 failed `duration_match` by ~22 min. Measured duration (mutagen, sha256-verified files) agrees with the Oyez transcript's last stop to within 2s for all four hearings; CourtListener's `duration` field is wrong for these two, not the audio.
 
-**Result:** _pending — implement the measured-duration check in the silver notebook._
+**Result:** Done. Silver blocks on the measured duration (`duration_match`) and warns on the
+reported one (`reported_duration`).
 
 ---
 
@@ -456,7 +458,7 @@ rejected since `sha1` doesn't match any of the four served MP3s. Appending to
 Silver tables on each run instead of overwriting; rejected because overwrite
 from source gives a deterministic, idempotent rebuild.
 
-**Result:** _pending._
+**Result:** Done, and extended on 2026-11-16 with the run-level gate (see that entry).
 
 ---
 
@@ -477,8 +479,8 @@ MP3 is wrong, so it shouldn't fail the run.
 because keeping it at `warn` keeps the discrepancy visible instead of hiding
 it.
 
-**Result:** _pending — the hypothesis that CourtListener's `sha1` describes
-the original court file is unverified._
+**Result:** Done: the `sha1` check (`audio_sha1_*`) is `warn`. The hypothesis that
+CourtListener's `sha1` describes the original court file is still unverified.
 
 ---
 
@@ -498,7 +500,7 @@ admin.
 Git sync limited to repositories inside the capacity's region; not available
 as a separate tenant setting from the general Git/GitHub sync toggles.
 
-**Result:** _pending._
+**Result:** In use. Workspace commits reach GitHub through `fabric-sync`.
 
 ---
 
@@ -529,6 +531,8 @@ there would accept a value the source never produces.
 `required` lists are final: no further hearings will be staged that could
 surface a gap in a field still marked `required`.
 
+Replaced on 2026-11-13: the dataset grew to 17 hearings and the contracts were revised.
+
 ---
 
 ## 2026-10-20: Verify S3 uploads against the bucket, not the sync exit code
@@ -554,8 +558,7 @@ plain MD5 once a file is multipart-uploaded (true for our larger MP3s), so a
 clean hash comparison needs more than a one-line check — size mismatch is a
 reasonable confirmation that a complete file arrived in the bucket.
 
-**Result:** _pending — rerun the upload and confirm the two previously-failed
-MP3s now show `uploaded`._
+**Result:** Done. All 17 MP3s matched the manifest's sha256 when bronze read them.
 
 ---
 
@@ -576,7 +579,8 @@ machine.
 invisible to anyone else, lost on re-clone) and a hook-management tool like
 pre-commit or husky (unjustified weight for a solo repo with three checks).
 
-**Result:** (fill in later)
+**Result:** Done and in use: the hook runs ruff check, ruff format --check and pytest
+before every push.
 
 ---
 
@@ -595,7 +599,8 @@ log of pushes.
 discipline alone; rejected because it leaves no enforced record and it's easy to
 skip CI by accident.
 
-**Result:** _pending — first PR under this workflow not yet merged._
+**Result:** Done and in use. `main` is protected: a pull request merges only when the CI
+check (`checks`) passes and the branch is up to date with `main`.
 
 ## 2026-10-20: Secrets via `.env`, with `.env.example` committed
 
@@ -611,7 +616,8 @@ a real token in git history.
 rejected since a `.env.example` is the convention tooling (and contributors)
 expect, and it's self-documenting next to the actual `.env`.
 
-**Result:** _pending._
+**Result:** Done and in use: `.env` is gitignored, and `.env.example` lists the variable
+names.
 
 ## 2026-10-19: Defer the audio-lookup fallback
 
