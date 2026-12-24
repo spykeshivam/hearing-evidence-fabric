@@ -5,5 +5,7 @@ role GeneralCounsel
 
 	tablePermission dim_hearing = LOOKUPVALUE(dim_case[is_restricted], dim_case[docket], dim_hearing[docket]) == FALSE()
 
+	tablePermission dim_speaker = NOT ISEMPTY(FILTER(RELATEDTABLE(fact_utterance), RELATED(dim_case[is_restricted]) == FALSE()))
+
 	annotation PBI_Id = b71e94a38b6b43d09fa0bec4c05a7c25
 

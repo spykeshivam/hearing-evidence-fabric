@@ -91,11 +91,12 @@ the measures.
 
 ## 6. Security
 
-The role `GeneralCounsel` (`roles/GeneralCounsel.tmdl`) has read permission and two table filters:
+The role `GeneralCounsel` (`roles/GeneralCounsel.tmdl`) has read permission and three table filters:
 
 ```dax
 dim_case: [is_restricted] == false()
 dim_hearing: LOOKUPVALUE(dim_case[is_restricted], dim_case[docket], dim_hearing[docket]) == FALSE()
+dim_speaker: NOT ISEMPTY(FILTER(RELATEDTABLE(fact_utterance), RELATED(dim_case[is_restricted]) == FALSE()))
 ```
 
 How the filter flows:
@@ -109,7 +110,10 @@ How the filter flows:
   only unrestricted ones, so restricted hearings' `docket` and `mp3_url` (the full recording)
   are hidden. If the lookup finds no case row, it returns blank, and `==` treats blank as
   unequal to `FALSE()`, so the hearing stays hidden.
-- `dim_speaker` is unfiltered: it lists people, case-independent.
+- `dim_speaker` keeps a speaker only if they have at least one turn in an unrestricted case,
+  so advocates who appear only in a restricted case are hidden. A speaker who also appears in
+  an unrestricted case, such as a justice, stays visible. Every turn of a hidden speaker is
+  already restricted, so this filter removes no further turns.
 
 The role has no members. It was tested on 2026-12-24 by querying `sm_hearing_evidence` from a
 notebook with `sempy.fabric.evaluate_dax`, with and without `role="GeneralCounsel"` (issue
@@ -123,7 +127,9 @@ Fabric UI does not work for this model, because it does not support Single Sign-
 | Speaker turns | 6,061 | 5,005 |
 | Evidence index rows | 6,061 | 5,005 |
 
-The role hides 21-1496 and 23-970, the two restricted matters, from every table.
+The role hides 21-1496 and 23-970, the two restricted matters, from `dim_case` and
+`dim_hearing`, and their turns and evidence rows follow from `dim_case`. The `dim_speaker`
+filter was added after this test and has not yet been tested in Fabric (issue [#97](https://github.com/spykeshivam/hearing-evidence-fabric/issues/97)).
 
 Limit: RLS applies to users with Viewer access or read permission on the model. Workspace
 Admin, Member and Contributor users see every row.
