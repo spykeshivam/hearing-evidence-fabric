@@ -37,7 +37,9 @@ flowchart LR
     B -->|OneLake shortcut| C[lh_bronze]
     C -->|gate: sha256 passed| D[lh_silver]
     D -->|gate: no blocking failure| E[lh_gold]
-    E -->|Direct Lake| F[Power BI]
+    E -->|Direct Lake| F[sm_hearing_evidence semantic model]
+    F --> G[Power BI report]
+    F --> H[Data agent]
 ```
 
 A medallion pipeline in Microsoft Fabric: bronze keeps data as received with provenance, silver parses and validates it, gold serves a star schema and an evidence index. Each layer runs data-quality checks, and the next layer builds only when they pass.
@@ -96,13 +98,29 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 
 [`docs/semantic_model.md`](docs/semantic_model.md) documents the model's relationships, measures and the row-level-security role (`GeneralCounsel`).
 
-[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). Its instructions and evals are tracked in issue #11. [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`. [`docs/agent_eval.md`](docs/agent_eval.md) reports the evaluation runs, the hand grades and what they found.
+[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). It runs with no instructions; its first instructions are tracked in issue [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92). [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
+
+In three identical runs, the agent passed 12, 13 and 11 of the 16 questions, and a different set of questions failed each time. [`docs/agent_eval.md`](docs/agent_eval.md) reports the evaluation runs, the hand grades and what they found.
 
 ## Limitations
 
 - Seventeen hearings: findings are indicative only.
 - Public data; the restricted matters are simulated.
 - Outputs are research artefacts, not evidence. Oyez data is non-commercial.
+- The notebooks are run by hand; no pipeline orchestrates them ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
+- The restricted-matter list is set in the gold notebook ([#38](https://github.com/spykeshivam/hearing-evidence-fabric/issues/38)).
+- The rule that assigns an advocate's side has no unit tests.
+- The `GeneralCounsel` role filters `dim_case`, and `dim_hearing` to hide restricted hearings' audio links. The `dim_hearing` filter has not yet been tested in Fabric ([#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)).
+- The data agent has not been tested with a restricted user; row-level security does not apply to the workspace account the evaluation runs used ([#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
+- The evaluation has few runs, its ground truth is stored as values, and its judge is the agent itself ([#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
+
+## What's next
+
+- Run the three notebooks as a Fabric pipeline with alerting ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
+- Reword eval questions Q8 and Q10 so that each states every rule its answer key depends on ([#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88)).
+- Test a shorter judge prompt to reduce missing verdicts ([#91](https://github.com/spykeshivam/hearing-evidence-fabric/issues/91)).
+- Test the data agent and the `GeneralCounsel` role with a restricted user ([#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
+- Record the model behind the agent and the judge in the eval results ([#90](https://github.com/spykeshivam/hearing-evidence-fabric/issues/90)).
 
 Design choices and their reasons are logged in [`docs/decisions.md`](docs/decisions.md); the semantic model is documented in [`docs/semantic_model.md`](docs/semantic_model.md).
 

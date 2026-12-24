@@ -201,13 +201,10 @@ slv_turn = (
     .withColumn("_run_id", F.lit(RUN_ID))                           # lineage: which run built it
 )
 
-
 # Validate before write: cache the built rows so the checks and the later write use the
 # same data (Spark is lazy; without a cache the write would recompute it from bronze).
 slv_turn = slv_turn.cache()
 display(slv_turn.groupBy("docket").count())
-
-
 
 # METADATA ********************
 
@@ -237,9 +234,8 @@ def measure_duration(s3_key):
     return round(mutagen.File(AUDIO_ROOT + s3_key).info.length, 1)
 
 
-# Measure only verified audio (4 small rows, so a driver-side loop is fine).
-# Every other file(json format) was extracted in bronze. Audio extracted here. Why? Because we only
-# Measure duration of audio. Q. Should we load it in bronze in case of STT?
+# Measure only verified audio (one row per hearing, so a driver-side loop is fine).
+# The MP3s stay in Files, read through the shortcut; silver reads only their duration.
 # Window keeps the newest manifest row per file, the same rule as everywhere else.
 w_m = Window.partitionBy("s3_key").orderBy(F.col("batch_id").desc())
 audio_rows = (spark.table(f"{BRZ}.brz_object_manifest")
@@ -370,7 +366,7 @@ h = slv_hearing
 n, d = h.count(), h.select("docket").distinct().count()
 record("pk_unique_slv_hearing", "slv_hearing", n == d, n, d)
 
-# One aggregate row per hearing: compute in Spark, then bring 4 small rows to the driver.
+# One aggregate row per hearing: compute in Spark, then bring one row per hearing to the driver.
 stats = (slv_turn.groupBy("docket").agg(
             F.count("*").alias("turns"),
             F.sum(F.when(F.col("stop_s") < F.col("start_s"), 1).otherwise(0)).alias("bad_order"),
@@ -396,7 +392,7 @@ for r in stats.collect():
     record(f"speaker_null_rate_{d}", "slv_turn", r.null_speaker_rate < 0.05,
            round(r.null_speaker_rate, 3), "<0.05", severity="warn")
 
-# NEW: entity-resolution quality. Every turn's speaker should be a known participant of its case.
+# Entity-resolution quality. Every turn's speaker should be a known participant of its case.
 part = slv_case_participant
 turns = slv_turn
 res = (turns.groupBy("docket").agg(F.count("*").alias("turns"))
@@ -407,7 +403,7 @@ for r in res:
     record(f"speaker_resolution_{r.docket}", "slv_case_participant",
            r.resolved / r.turns >= 0.95, round(r.resolved / r.turns, 3), ">=0.95")
 
-# NEW: side attribution. An advocate with unrecognisable side text breaks speaking time by side.
+# Side attribution. An advocate with unrecognisable side text breaks speaking time by side.
 unknown_side = part.filter("role = 'advocate' AND side = 'unknown'").count()
 record("advocate_side_known", "slv_case_participant", unknown_side == 0, unknown_side, 0,
        severity="warn")
@@ -437,6 +433,8 @@ Validate before write: this cell runs only if the checks cell raised nothing, so
 replaced only by a build that passed every blocking check. A failed run leaves the previous
 silver tables in place.
 """
+# Overwrite = an idempotent full rebuild from bronze: rerunning gives the same tables.
+# Fine at this size; at scale, an incremental MERGE on the natural keys is the option.
 for name, df in [("slv_turn", slv_turn), ("slv_hearing", slv_hearing),
                  ("slv_case_participant", slv_case_participant)]:
     df.write.mode("overwrite").option("overwriteSchema", "true").format("delta").saveAsTable(f"{SLV}.{name}")

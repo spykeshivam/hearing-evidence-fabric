@@ -106,7 +106,8 @@ from pyspark.sql import functions as F
 print("batches:", df.select("batch_id").distinct().count())
 print("distinct files:", df.select("s3_key").distinct().count())
 df.groupBy("upload_status").count().show()
-df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n_hashes")).filter("n_hashes > 1").show() #quick change-detection query. If a file appears, its content changed at some point of time.
+# Change detection: a file listed here has had more than one sha256, so its content changed.
+df.groupBy("s3_key").agg(F.countDistinct("sha256").alias("n_hashes")).filter("n_hashes > 1").show()
 
 # METADATA ********************
 

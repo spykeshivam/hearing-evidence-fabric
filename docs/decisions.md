@@ -21,6 +21,51 @@ Template:
 
 ---
 
+## 2026-12-23: The GeneralCounsel role also filters dim_hearing (issue #47)
+
+**Decision:** `roles/GeneralCounsel.tmdl` keeps its `dim_case` filter and adds a table
+filter on `dim_hearing`:
+`LOOKUPVALUE(dim_case[is_restricted], dim_case[docket], dim_hearing[docket]) == FALSE()`.
+A hearing row stays visible only when its case is unrestricted. `mp3_url` stays visible
+for unrestricted hearings.
+
+**Why:** `dim_hearing` sits on the "one" side of a single-direction relationship from
+`fact_utterance`, so the `dim_case` filter does not reach it. Without its own filter, a
+General Counsel user could see a restricted case's docket and open its full recording
+through `mp3_url`, the same evidence the role hides as text.
+
+**Alternatives considered:** Hiding `mp3_url` in the model; it would remove the audio link
+for everyone, unrestricted hearings included.
+
+**Result:** Not yet tested in Fabric with "Test as role" (issue #47).
+
+## 2026-12-23: Eval Q8 and Q10 are graded on the question as asked (issues #87, #88)
+
+**Decision:** Answers to Q8 and Q10 (v1 wording) are graded on the question as asked, and
+the answer key does not decide them where it expects a rule the question does not state.
+Q8 "0 seconds" is `correct`; SDK-3's blank result stays `wrong`. Q10 is `correct` in every
+run. The regrade covers every graded run, SDK-2 to SDK-7. The judge's verdicts stay as
+recorded.
+
+**Why:** Q8 asks how many seconds the petitioner's counsel speaks before the first justice
+turn. The Chief Justice opens every hearing by calling the case, so he has the first justice
+turn, and counsel has spoken for 0 seconds before it. The key (99.16) starts the clock when
+counsel begins, and only the bank's note says so. In SDK-6 the agent's own Q9 table gives the
+same 99.16 average gap, so the agent makes the intended calculation when the question asks
+for it. Q10 does not ask for the hearings where Justice Thomas has no turns, and a hearing
+with no turn does not show that he was absent: the data records who spoke. Grading against
+the key would count the bank's fault as the agent's.
+
+**Alternatives considered:** Keeping the first grades (`wrong` for Q8, `partial` for Q10)
+against the key; they mark answers that are right for the question as failures. Rewording
+both questions (v2) and rerunning before the write-up; tracked in #88, and results on v1 keep
+their version number.
+
+**Result:** Judge agreement on the rows with a verdict, after the regrade: 12 of 15 (SDK-2),
+13 of 14 (SDK-3), 10 of 12 (SDK-4), 11 of 15 (SDK-5), 6 of 10 (SDK-6), 9 of 9 (SDK-7). The
+judge followed the key, so its No on these answers counts as a disagreement caused by the
+bank. Details in `docs/agent_eval.md`.
+
 ## 2026-12-23: Silver and gold check their tables before writing them (issue #80)
 
 **Decision:** `nb_02_silver` and `nb_03_gold` build every table as a cached DataFrame, run
@@ -37,7 +82,9 @@ item 1).
 adds a second set of tables to manage. `RESTORE TABLE ... TO VERSION AS OF` after a failed
 check; readers can see the failing build until the restore runs.
 
-**Result:** (fill in after the first Fabric run) Limit: each table is written separately,
+**Result:** A normal run passed on 2026-12-23: silver wrote 6,061 turns, 17 hearings and 195
+participants; gold wrote 6,061 utterances. A forced check failure has not been tested.
+Limit: each table is written separately,
 so a failure during the publish cell can leave some tables new and some previous.
 
 ## 2026-12-23: A judge failure is recorded as judge_error, never as a fail (issues #77, #78)
@@ -58,7 +105,8 @@ them as fails would mark correct answers as failures.
 penalises the agent for the judge's failure. Retrying the judge on each error; nb_04 has no
 retry step yet, and it is listed under Next in `docs/agent_eval.md`.
 
-**Result:** Judge errors per graded run: 1 (SDK-2), 2 (SDK-3), 4 (SDK-4).
+**Result:** Judge errors per graded run: 1 (SDK-2), 2 (SDK-3), 4 (SDK-4), 1 (SDK-5), 6
+(SDK-6), 7 (SDK-7).
 
 ## 2026-12-23: evidence_hash includes the speaker and the side (issue #80)
 
@@ -203,7 +251,8 @@ as inconsistent with gold. Copying the earlier rows from `dbo.dq_results` into
 from runs before this change stay in `lh_bronze.dbo.dq_results` and
 `lh_silver.dbo.dq_results`, and the gates read only `ops`.
 
-**Result:** (fill in after the first Fabric run)
+**Result:** The silver and gold runs on 2026-12-23 passed their gates, which read
+`ops.dq_results`.
 
 ## 2026-11-16: One run id per notebook run, set in a setup cell (issue #37)
 

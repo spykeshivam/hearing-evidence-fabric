@@ -6,7 +6,7 @@ Evaluation set for the data agent `da_hearing_evidence`: fixed questions with kn
 
 - `questions.yaml`: the questions. Each has an `id`, a `version`, the question `text`, the `expected_behaviour` (`answer` or `refuse`), the `ground_truth_dax` query, the structured `ground_truth` and `notes` on how to grade it.
 - `results.csv`: one row per question per run.
-- `runs/agent_eval_results.csv`: export of `lh_gold.ops.agent_eval_results`, one row per question per notebook run, without the answer text. [`docs/agent_eval.md`](../docs/agent_eval.md) reports these runs and their hand grades.
+- `runs/agent_eval_results.csv`: export of runs SDK-2 to SDK-4 from `lh_gold.ops.agent_eval_results`, one row per question per notebook run, without the answer text. The later runs stay in Fabric. [`docs/agent_eval.md`](../docs/agent_eval.md) reports every graded run and its hand grades.
 
 ## Automated run (`nb_04_agent_eval`)
 
