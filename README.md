@@ -119,7 +119,7 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 - The notebooks are run by hand; no pipeline orchestrates them ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
 - The restricted-matter list is set in the gold notebook ([#38](https://github.com/spykeshivam/hearing-evidence-fabric/issues/38)).
 - The rule that assigns an advocate's side has no unit tests.
-- The `GeneralCounsel` role was tested by querying the semantic model as that role; it has not been tested with a real restricted user. It hides the audio links in the model, but the MP3s are public CourtListener files, so anyone who has a URL can play it.
+- The `GeneralCounsel` role was tested by querying the semantic model as that role; it has not been tested with a real restricted user. Its filter on speaker names has not yet been tested ([#97](https://github.com/spykeshivam/hearing-evidence-fabric/issues/97)). It hides the audio links in the model, but the MP3s are public CourtListener files, so anyone who has a URL can play it.
 - The data agent has not been tested with a restricted user; row-level security does not apply to the workspace account the evaluation runs used ([#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
 - The evaluation has few runs, its ground truth is stored as values, and its judge is the agent itself ([#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
 

@@ -21,6 +21,20 @@ Template:
 
 ---
 
+## 2026-12-24: The GeneralCounsel role also filters dim_speaker (issue #97)
+
+**Decision:** `roles/GeneralCounsel.tmdl` adds a third table filter, on `dim_speaker`:
+`NOT ISEMPTY(FILTER(RELATEDTABLE(fact_utterance), RELATED(dim_case[is_restricted]) == FALSE()))`.
+A speaker stays visible only if they have at least one turn in an unrestricted case.
+
+**Why:** The names of advocates who appear only in a restricted case show who is acting in
+it. `dim_speaker` sits on the "one" side of a single-direction relationship from
+`fact_utterance`, so the `dim_case` filter does not reach it.
+
+**Alternatives considered:** Leaving the names visible and documenting it.
+
+**Result:** Not yet tested in Fabric (issue #97).
+
 ## 2026-12-23: The GeneralCounsel role also filters dim_hearing (issue #47)
 
 **Decision:** `roles/GeneralCounsel.tmdl` keeps its `dim_case` filter and adds a table
