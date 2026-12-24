@@ -6,4 +6,6 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 verify.md
+eval/agent_discussions
 eval/agent_dicussions
+CLAUDE.local.md

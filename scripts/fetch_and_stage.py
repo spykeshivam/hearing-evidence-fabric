@@ -226,7 +226,7 @@ def main():
                 )
 
             # Step 4: fetch the matching Oyez case and every transcript tied to its oral
-            # arguments (used as the evaluation reference, per contracts/oyez_transcripts.yaml).
+            # arguments (the transcript source, per contracts/oyez_transcripts.yaml).
             case = save_json(
                 f"oyez/cases/{term}_{dn}.json", f"{OYEZ_API}/cases/{term}/{dn}", "oyez", "case"
             )

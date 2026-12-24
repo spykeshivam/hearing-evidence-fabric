@@ -4,7 +4,9 @@
 
 A governed data product that turns court oral-argument recordings and transcripts into searchable, attributable evidence for litigation teams preparing for hearings. It answers questions like "what did counsel say about Section 230, and at what second of the recording?" and "how much of the hearing did the bench take?".
 
-Every one of 6,061 speaker turns is attributed to a person and to the side they argued for, links to that moment in the audio, and reconciles from the source files to the Power BI totals.
+The transcripts and speaker labels come from Oyez; this project does not transcribe audio. The pipeline verifies each MP3, measures its length, checks that the transcript fits it, and links every turn to its second in the recording.
+
+Every one of 6,061 speaker turns is attributed to a person and a side (petitioner, respondent, amicus or bench) and links to that second of the audio. Automated checks confirm that gold holds exactly the turns silver parsed.
 
 ## Data sources
 
@@ -35,7 +37,7 @@ Transcripts and case data © Oyez (oyez.org), licensed under CC BY-NC 4.0; parse
 flowchart LR
     A[CourtListener + Oyez] -->|fetch_and_stage.py| B[S3 he-raw]
     B -->|OneLake shortcut| C[lh_bronze]
-    C -->|gate: sha256 passed| D[lh_silver]
+    C -->|gate: no blocking failure, and sha256 passed| D[lh_silver]
     D -->|gate: no blocking failure| E[lh_gold]
     E -->|Direct Lake| F[sm_hearing_evidence semantic model]
     F --> G[Power BI report]
@@ -100,13 +102,19 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 
 [`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). It runs with no instructions; its first instructions are tracked in issue [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92). [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
 
-In three identical runs, the agent passed 12, 13 and 11 of the 16 questions, and a different set of questions failed each time. [`docs/agent_eval.md`](docs/agent_eval.md) reports the evaluation runs, the hand grades and what they found.
+In three identical runs, with every answer graded by hand, the agent passed 12, 13 and 11 of the 16 questions. Two questions failed in all three runs, and two others were regraded because their wording was at fault. [`docs/agent_eval.md`](docs/agent_eval.md) reports the runs, the hand grades and what they found.
 
 ## Limitations
 
 - Seventeen hearings: findings are indicative only.
 - Public data; the restricted matters are simulated.
 - Outputs are research artefacts, not evidence. Oyez data is non-commercial.
+- Timing is checked per hearing: the transcript's end must fall within 30 seconds of the audio's length. The alignment of single turns is not checked.
+- The justices did not all sit in the same hearings, so total speaking time does not compare them fairly.
+- 12 of the 29 candidates have no audio linked on CourtListener. All were argued between 2014 and 2021, so that period is thin.
+- The check `restricted_flag_consistent` compares two tables built from the same list, so it cannot catch a wrong list ([#80](https://github.com/spykeshivam/hearing-evidence-fabric/issues/80)).
+- CI skips the four tests that validate the raw files against the contracts, because the raw data is not in the repo. Those contracts are also checked in bronze.
+- The Fabric items hold this workspace's ids, so a copy needs its own connections.
 - The notebooks are run by hand; no pipeline orchestrates them ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
 - The restricted-matter list is set in the gold notebook ([#38](https://github.com/spykeshivam/hearing-evidence-fabric/issues/38)).
 - The rule that assigns an advocate's side has no unit tests.
@@ -126,4 +134,4 @@ Design choices and their reasons are logged in [`docs/decisions.md`](docs/decisi
 
 ## Licence
 
-The code is licensed under the [MIT licence](LICENSE). The licence covers the code only. Oyez transcripts and case data stay under CC BY-NC 4.0, and CourtListener data under CourtListener's own terms. The repository holds no Oyez source files; `eval/questions.yaml` quotes a few transcript passages, which stay under CC BY-NC 4.0.
+The code is licensed under the [MIT licence](LICENSE). The licence covers the code only. Oyez transcripts and case data stay under CC BY-NC 4.0, and CourtListener data under CourtListener's own terms. The repository holds no Oyez source files; `eval/questions.yaml` and `eval/results.csv` quote a few transcript passages, which stay under CC BY-NC 4.0.

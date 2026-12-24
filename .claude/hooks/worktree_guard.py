@@ -1,7 +1,7 @@
 """PreToolUse guard (Bash|PowerShell): enforce "branch + worktree per task".
 
 Blocks `git checkout -b` / `git switch -c` run outside a linked worktree,
-and nudges to remove a worktree once its branch is deleted. See CLAUDE.MD's
+and nudges to remove a worktree once its branch is deleted. See CLAUDE.md's
 Workflow section. Check docs/decisions.md, 2026-10-20 for more details.
 """
 
@@ -110,7 +110,7 @@ def main():
             "the branch everyone sharing this working directory sees next "
             "(see docs/decisions.md, 2026-10-20: worktree mix-up). Use a "
             "worktree instead: git worktree add ../<worktree-dir> -b <branch>, "
-            "then cd into it. CLAUDE.MD's Workflow section requires a "
+            "then cd into it. CLAUDE.md's Workflow section requires a "
             "worktree per task."
         )
         return

@@ -92,13 +92,12 @@ display(df)
 #                  expected size: the only status that proves the file is in S3
 #   size_mismatch  the file is in S3 but its size differs: partial or wrong upload
 #   missing        the script checked S3 and did not find the file
-#                  (the early batch here is a false result from the upload-check bug)
 #   not_attempted  dry run (--no-upload): manifest built, nothing sent. Its manifest
 #                  still reaches S3 when a later real run syncs the stage folder
 #   NULL           batch written before the upload_status column existed
 # Rule: trust only the latest row per file with upload_status = 'uploaded'.
 # Several sha256 values for one s3_key = the file's content changed between batches:
-# normal if explained (deliberate re-fetch), an alarm if not (30 Oct: files reformatted).
+# normal if explained (deliberate re-fetch), an alarm if not.
 # -------------------------------------------------------------------------------
 
 from pyspark.sql import functions as F
@@ -291,7 +290,7 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 # nb_01_bronze_ingest | cell: verify audio fingerprints
 # Checks (each result is one row in lh_bronze.ops.dq_results):
 #  1. MP3 sha256 equals the manifest sha256 (the file we hold is the file listed)
-#  2. MP3 sha1 equals CourtListener's own sha1 (independent integrity check)
+#  2. MP3 sha1 equals CourtListener's own sha1 (warn: it does not match the served MP3)
 # =====================================================================
 import hashlib
 from datetime import datetime, timezone
@@ -330,9 +329,11 @@ for r in man.filter("kind = 'audio'").collect():
     s256, s1 = hashes(BASE + r.s3_key)
     record(f"audio_sha256_{docket}", "bronze", "brz_object_manifest",
            s256 == r.sha256, s256[:12], r.sha256[:12])
+    # CourtListener's sha1 does not match the served MP3; it may describe the original
+    # court file (unverified).
     record(f"audio_sha1_{docket}", "bronze", "brz_audio_meta",
            s1 == cl_sha1.get(docket), s1[:12], str(cl_sha1.get(docket))[:12],
-           severity="warn")   # CourtListener’s sha1 identifies the source file, not the served MP3
+           severity="warn")
 
 schema = "check_id string, layer string, table_name string, status string, " \
          "observed string, expected string, severity string, run_id string, checked_at timestamp"

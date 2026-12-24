@@ -221,7 +221,7 @@ slv_hearing, one row per oral-argument hearing.
 Grain: one hearing (docket). Conforms two independent sources on the docket number:
 CourtListener gives the audio and its reported metadata; Oyez gives the case.
 Audio duration is MEASURED from the MP3 itself: CourtListener's reported duration was
-found to understate 2 of 4 hearings by ~22 minutes, so the provider's value is kept only
+found to understate 21-1333 and 21-1496 by about 22 minutes, so the provider's value is kept only
 as a monitored signal, never as the source of truth.
 """
 import mutagen
