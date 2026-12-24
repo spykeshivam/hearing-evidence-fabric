@@ -110,6 +110,7 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 - Public data; the restricted matters are simulated.
 - Outputs are research artefacts, not evidence. Oyez data is non-commercial.
 - Timing is checked per hearing: the transcript's end must fall within 30 seconds of the audio's length. The alignment of single turns is not checked.
+- No check compares silver's turn count with the turns in the source transcripts.
 - The justices did not all sit in the same hearings, so total speaking time does not compare them fairly.
 - 12 of the 29 candidates have no audio linked on CourtListener. All were argued between 2014 and 2021, so that period is thin.
 - The check `restricted_flag_consistent` compares two tables built from the same list, so it cannot catch a wrong list ([#80](https://github.com/spykeshivam/hearing-evidence-fabric/issues/80)).
@@ -118,7 +119,7 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 - The notebooks are run by hand; no pipeline orchestrates them ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
 - The restricted-matter list is set in the gold notebook ([#38](https://github.com/spykeshivam/hearing-evidence-fabric/issues/38)).
 - The rule that assigns an advocate's side has no unit tests.
-- The `GeneralCounsel` role filters `dim_case`, and `dim_hearing` to hide restricted hearings' audio links. The `dim_hearing` filter has not yet been tested in Fabric ([#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)).
+- The `GeneralCounsel` role was tested by querying the semantic model as that role; it has not been tested with a real restricted user. It hides the audio links in the model, but the MP3s are public CourtListener files, so anyone who has a URL can play it.
 - The data agent has not been tested with a restricted user; row-level security does not apply to the workspace account the evaluation runs used ([#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
 - The evaluation has few runs, its ground truth is stored as values, and its judge is the agent itself ([#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
 
