@@ -12,10 +12,10 @@ A legal-tech data engineering POC in Microsoft Fabric linking court hearing audi
 Repo: github.com/spykeshivam/hearing-evidence-fabric (public). Layout: contracts/, scripts/, src/hearing_evidence/, tests/, fabric/ (Git-synced), docs/.
 
 ## Data (all public)
-Four Supreme Court hearings: NVIDIA v. Ohman J:or Fonder (23-970, term 2024), Facebook v. Amalgamated Bank (23-980, term 2024), Gonzalez v. Google (21-1333, term 2022), Twitter v. Taamneh (21-1496, term 2022).
+Seventeen tech-related Supreme Court oral arguments (terms 2010 to 2024, 6,061 speaker turns), from 29 candidates in config/hearings.yaml. Inclusion rule: exactly one oral argument, not shared with another docket, with one audio file linked on CourtListener (check docs/decisions.md, 2026-11-13 for more details). Twelve candidates have no linked audio and stop at their docket JSON. Two matters are marked restricted (simulated): 23-970 NVIDIA v. Ohman J:or Fonder and 21-1496 Twitter v. Taamneh.
 - CourtListener API v4 gives docket, panel and audio (audio_files link from the docket; MP3 at https://storage.courtlistener.com/ + local_path_mp3). Free limits: 5/min, 50/hour, 125/day. Pace calls, never loop probes, ask me before any CourtListener call.
 - Oyez (undocumented API): api.oyez.org/cases/{term}/{docket} -> oral_argument_audio[].href -> transcript.sections[].turns[] with speaker.name, start, stop, text_blocks. It is the ground truth. Oyez audio is access-denied, so CourtListener's MP3 is the audio. Checked for NVIDIA: last Oyez stop 5230.49 s vs CourtListener duration 5233 s.
-- Licences: Oyez is CC BY-NC 4.0 (attribute, non-commercial, no endorsement implied). CourtListener terms: no explicit data licence; respect rate limits, one account, never share the token. Transcript text is Oyez's own published transcript; label speaker resolution and citation extractions as our own AI outputs. Keep Oyez files out of the repo.
+- Licences: Oyez is CC BY-NC 4.0 (attribute, non-commercial, no endorsement implied). CourtListener terms: no explicit data licence; respect rate limits, one account, never share the token. Transcript text is Oyez's own published transcript; label speaker resolution and side attribution as our own derived outputs. Keep Oyez files out of the repo.
 
 ## Architecture and decisions
 - fetch_and_stage.py -> S3 (eu-north-1, private) -> OneLake shortcut (read-only, Files/he-raw in lh_bronze) -> medallion across three lakehouses (lh_bronze, lh_silver, lh_gold) in workspace ws-hearing-evidence-dev.
