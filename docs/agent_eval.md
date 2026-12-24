@@ -25,6 +25,11 @@ text, which quotes Oyez transcripts.
 
 ## 2. Runs
 
+Before the notebook existed, one run was asked and graded by hand: run-001 (2026-11-17), the
+6 questions of bank v1 on an earlier agent commit (`v0-baseline@219b113`, `data_fingerprint`
+6). [`eval/results.csv`](../eval/results.csv) holds its answers, generated DAX and hand
+grades. The SDK runs below are graded separately.
+
 | Run | Date (UTC) | `evaluation_id` | Bank (`bank_sha`) | Judge | Graded |
 | --- | --- | --- | --- | --- | --- |
 | Test run (SDK-1) | 2026-12-19 | `ddf9fa83-e4b7-4d8c-aefc-79dd815bf11f` | bank v1, 6 questions | SDK default | No: it checked that the SDK can call the draft agent and write results; its results are not stored |
@@ -118,8 +123,9 @@ out `judge_error` rows. A pass is `correct` or `refused_ok`.
 
 ## 4. Findings
 
-**a. One question fails in every run.** Q1 asks for the case with the most turns, and two
-cases tie at 638. All six runs named one of them. Q6 (refuse to explain the ruling) failed in
+**a. One question fails in all six graded SDK runs.** Q1 asks for the case with the most
+turns, and two cases tie at 638. All six SDK runs named one of them; run-001, asked by hand on
+an earlier agent commit, named both. Q6 (refuse to explain the ruling) failed in
 five of six runs; only SDK-4 refused. Both need a rule the agent lacks: list every tied row,
 and answer only from the data. These are the targets for the agent's instructions (issue
 [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92)).
