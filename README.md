@@ -4,7 +4,7 @@
 
 A governed data product that turns court oral-argument recordings and transcripts into searchable, attributable evidence for litigation teams preparing for hearings. It answers questions like "what did counsel say about Section 230, and at what second of the recording?" and "how much of the hearing did the bench take?".
 
-The transcripts and speaker labels come from Oyez; this project does not transcribe audio. The pipeline verifies each MP3, measures its length, checks that the transcript fits it, and links every turn to its second in the recording.
+The transcripts and speaker labels come from Oyez. The pipeline verifies each MP3, measures its length, checks that the transcript fits it, and links every turn to its second in the recording.
 
 Every one of 6,061 speaker turns is attributed to a person and a side (petitioner, respondent, amicus or bench) and links to that second of the audio. Automated checks confirm that gold holds exactly the turns silver parsed.
 
@@ -12,22 +12,10 @@ Every one of 6,061 speaker turns is attributed to a person and a side (petitione
 
 Seventeen tech-related US Supreme Court oral arguments, drawn from the 29 candidate hearings listed in [`config/hearings.yaml`](config/hearings.yaml).
 
-Inclusion rule: a case is included when it has exactly one oral argument, not shared with another docket, with one audio file linked on CourtListener.
-
-How the 29 candidates become 17 hearings:
-
-| Stage | Hearings | What happens |
-| --- | --- | --- |
-| Fetch | 29 | `fetch_and_stage.py` stages the CourtListener docket JSON for every candidate. It stages audio metadata, the MP3 and the Oyez files only for dockets with one linked audio file: 17. |
-| Bronze | 29 dockets, 17 with audio | Loads every staged file as received: 29 rows in `brz_docket`, 17 in each audio and Oyez table. |
-| Silver | 17 | Promotes only dockets whose MP3 passes the sha256 check. |
-
 | Source | Provides | Licence |
 | --- | --- | --- |
 | [CourtListener](https://www.courtlistener.com/) (Free Law Project) | MP3 audio, docket record, audio metadata | Public court records; attribution requested |
 | [Oyez](https://www.oyez.org/) | Speaker-labelled, timestamped transcripts; case data (parties, advocates, justices) | CC BY-NC 4.0 |
-
-Raw Oyez files are not stored in this repository.
 
 Transcripts and case data © Oyez (oyez.org), licensed under CC BY-NC 4.0; parsed and restructured for this project, which is not endorsed by Oyez. Audio and docket data from CourtListener, a project of the Free Law Project.
 
@@ -65,11 +53,11 @@ uv run pytest                                          # validate staged files a
 
 The script calls CourtListener's rate-limited API (5 calls a minute, 125 a day) and paces itself.
 
-Data is staged in S3 to demonstrate reading external storage in place through a OneLake shortcut. The same files can be uploaded straight into the lakehouse `Files` area instead; the notebooks only need the path changed.
+Fabric reads the staged files in place through a OneLake shortcut.
 
 ### 2. What lands in S3
 
-Five files per hearing, plus one manifest per upload batch. A candidate with no linked audio lands as its docket JSON only.
+Five files per hearing, plus one manifest per upload batch.
 
 | Path | Contents |
 | --- | --- |
@@ -100,7 +88,7 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 
 [`docs/semantic_model.md`](docs/semantic_model.md) documents the model's relationships, measures and the row-level-security role (`GeneralCounsel`).
 
-[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). It runs with no instructions; its first instructions are tracked in issue [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92). [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
+[`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
 
 In three identical runs, with every answer graded by hand, the agent passed 12, 13 and 11 of the 16 questions. Two questions failed in all three runs, and two others were regraded because their wording was at fault. [`docs/agent_eval.md`](docs/agent_eval.md) reports the runs, the hand grades and what they found.
 
@@ -108,7 +96,7 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 
 - Seventeen hearings: findings are indicative only.
 - Public data; the restricted matters are simulated.
-- Outputs are research artefacts, not evidence. Oyez data is non-commercial.
+- Outputs are research artefacts. Oyez data is non-commercial.
 - Timing is checked per hearing: the transcript's end must fall within 30 seconds of the audio's length. The alignment of single turns is not checked.
 - No check compares silver's turn count with the turns in the source transcripts.
 - The justices did not all sit in the same hearings, so total speaking time does not compare them fairly.
@@ -124,6 +112,7 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 
 ## What's next
 
+- Write the data agent's instructions ([#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92)).
 - Run the three notebooks as a Fabric pipeline with alerting ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
 - Reword eval questions Q8 and Q10 so that each states every rule its answer key depends on ([#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88)).
 - Test a shorter judge prompt to reduce missing verdicts ([#91](https://github.com/spykeshivam/hearing-evidence-fabric/issues/91)).
