@@ -29,7 +29,7 @@ Template:
 | --- | --- | --- |
 | `case_has_bench_<docket>` | 9 justices | error at 0 or more than 9, warn at 1 to 8 |
 | `case_has_both_sides_<docket>` | at least one petitioner-side and one respondent-side advocate | error |
-| `participant_no_dup_before_dedup` | no `(docket, speaker_id)` repeats before `dropDuplicates` | error |
+| `participant_listed_once_per_case` | no `(docket, speaker_id)` repeats before `dropDuplicates` | error |
 
 The per-case checks run over the verified dockets, so a case with no participants fails.
 An amicus counts towards the side they support, as in the `side` column.

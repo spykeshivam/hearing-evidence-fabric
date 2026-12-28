@@ -435,7 +435,7 @@ for d in sorted(verified_dockets):
 # Grain (blocking): dropDuplicates keeps an arbitrary row, so a repeated person could lose a side.
 dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
               participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
-record("participant_no_dup_before_dedup", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
+record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
 
 out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").format("delta").saveAsTable(f"{SLV_OPS}.dq_results")
