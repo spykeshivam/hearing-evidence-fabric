@@ -15,9 +15,9 @@ Seventeen tech-related US Supreme Court oral arguments, drawn from the 29 candid
 | Source | Provides | Licence |
 | --- | --- | --- |
 | [CourtListener](https://www.courtlistener.com/) (Free Law Project) | MP3 audio, docket record, audio metadata | Public court records; attribution requested |
-| [Oyez](https://www.oyez.org/) | Speaker-labelled, timestamped transcripts; case data (parties, advocates, justices) | CC BY-NC 4.0 |
+| [Oyez](https://www.oyez.org/) | Speaker-labelled, timestamped transcripts; case data (parties, advocates, justices) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 
-Transcripts and case data © Oyez (oyez.org), licensed under CC BY-NC 4.0; parsed and restructured for this project, which is not endorsed by Oyez. Audio and docket data from CourtListener, a project of the Free Law Project.
+Transcripts and case data © Oyez (oyez.org), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/); parsed and restructured for this project, which is not endorsed by Oyez. Audio and docket data from CourtListener, a project of the Free Law Project.
 
 ## Architecture
 
