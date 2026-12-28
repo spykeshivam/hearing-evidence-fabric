@@ -42,7 +42,7 @@ fewer than 9 legitimate, so that is a warning.
 **Alternatives considered:** Blocking below a fixed number of justices; rejected since it
 would stop the run on a legitimate recusal.
 
-**Result:** Passed on local Spark with made-up cases. Not yet run in Fabric on the 17 hearings.
+**Result:** Not yet run in Fabric.
 
 ---
 
