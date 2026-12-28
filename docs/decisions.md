@@ -21,6 +21,25 @@ Template:
 
 ---
 
+## 2026-12-28: Add 24 tech-related candidates to reach about 30 hearings
+
+**Decision:** `config/hearings.yaml` gains 24 candidates, bringing it to 53. In 18 the
+dispute is about technology, data or biotech; in 6 a tech company is a party and the
+question is a legal one (securities law, arbitration, jurisdiction), as in 23-970 and
+23-980. The 2026-11-13 scope rule applies: one oral argument, not shared with another docket.
+
+**Why:** The dataset holds 17 hearings. In the 2026-11-13 fetch 12 of 25 dockets had no
+audio linked on CourtListener, so the list holds more candidates than the 13 needed. All 12
+were argued between 2014 and 2021, so the new candidates are argued outside those years.
+
+**Alternatives considered:** General copyright and trademark cases; rejected to keep the
+dataset about technology.
+
+**Result:** Docket numbers and argument dates match supremecourt.gov. The Oyez check of the
+scope rule and the fetch are still to be run.
+
+---
+
 ## 2026-12-28: Bronze loads only files the manifest confirms as uploaded (issue #59)
 
 **Decision:** `nb_01_bronze_ingest` loads or hashes a file only if its latest manifest row

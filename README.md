@@ -10,7 +10,7 @@ Every one of 6,061 speaker turns is attributed to a person and a side (petitione
 
 ## Data sources
 
-Seventeen tech-related US Supreme Court oral arguments, drawn from the 29 candidate hearings listed in [`config/hearings.yaml`](config/hearings.yaml).
+Seventeen tech-related US Supreme Court oral arguments, drawn from the candidate hearings listed in [`config/hearings.yaml`](config/hearings.yaml).
 
 | Source | Provides | Licence |
 | --- | --- | --- |

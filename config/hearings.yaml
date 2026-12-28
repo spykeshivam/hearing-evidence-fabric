@@ -32,3 +32,27 @@ hearings:
   - {term: 2023, docket: "23-411", name: "Murthy v. Missouri"}
   - {term: 2024, docket: "23-1122", name: "Free Speech Coalition, Inc. v. Paxton"}
   - {term: 2025, docket: "24-171", name: "Cox Communications, Inc. v. Sony Music Entertainment"}
+  - {term: 2025, docket: "25-112", name: "Chatrie v. United States"}
+  - {term: 2025, docket: "24-856", name: "Cisco Systems, Inc. v. Doe I"}
+  - {term: 2023, docket: "22-277", name: "Moody v. NetChoice, LLC"}
+  - {term: 2023, docket: "22-555", name: "NetChoice, LLC v. Paxton"}
+  - {term: 2010, docket: "10-779", name: "Sorrell v. IMS Health Inc."}
+  - {term: 2010, docket: "09-1279", name: "FCC v. AT&T Inc."}
+  - {term: 2011, docket: "10-1195", name: "Mims v. Arrow Financial Services, LLC"}
+  - {term: 2011, docket: "10-1024", name: "FAA v. Cooper"}
+  - {term: 2012, docket: "12-207", name: "Maryland v. King"}
+  - {term: 2013, docket: "12-815", name: "Sprint Communications, Inc. v. Jacobs"}
+  - {term: 2024, docket: "23-1127", name: "Wisconsin Bell, Inc. v. United States ex rel. Heath"}
+  - {term: 2013, docket: "12-873", name: "Lexmark International, Inc. v. Static Control Components, Inc."}
+  - {term: 2011, docket: "10-1219", name: "Kappos v. Hyatt"}
+  - {term: 2011, docket: "10-1150", name: "Mayo Collaborative Services v. Prometheus Laboratories, Inc."}
+  - {term: 2012, docket: "12-398", name: "Association for Molecular Pathology v. Myriad Genetics, Inc."}
+  - {term: 2012, docket: "11-796", name: "Bowman v. Monsanto Co."}
+  - {term: 2010, docket: "09-1159", name: "Stanford University v. Roche Molecular Systems, Inc."}
+  - {term: 2022, docket: "21-757", name: "Amgen Inc. v. Sanofi"}
+  - {term: 2022, docket: "21-86", name: "Axon Enterprise, Inc. v. FTC"}
+  - {term: 2022, docket: "22-200", name: "Slack Technologies, LLC v. Pirani"}
+  - {term: 2022, docket: "22-105", name: "Coinbase, Inc. v. Bielski"}
+  - {term: 2023, docket: "23-3", name: "Coinbase, Inc. v. Suski"}
+  - {term: 2010, docket: "09-893", name: "AT&T Mobility LLC v. Concepcion"}
+  - {term: 2013, docket: "12-1036", name: "Mississippi ex rel. Hood v. AU Optronics Corp."}
