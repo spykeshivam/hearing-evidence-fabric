@@ -51,6 +51,9 @@
 # - speaker-name null rate below 5% (warn)
 # - at least 95% of turns resolve to a case participant (error)
 # - every advocate has a known side (warn)
+# - each case has 1 to 9 justices (error), and a full bench of 9 (warn)
+# - each case has at least one petitioner-side and one respondent-side advocate (error)
+# - no person is listed twice in one case in the Oyez data (error)
 # 
 # **Run**: default lakehouse `lh_bronze`, Run all, after a passing bronze run. The first cell installs `mutagen`, which restarts the Python session; the setup cell after it sets `RUN_ID`.
 
@@ -322,7 +325,10 @@ justices = (cases.select("docket", F.explode("j.heard_by").alias("h"))
             F.lit(False).alias("is_amicus"),
             F.lit(None).cast("string").alias("role_description")))
 
-slv_case_participant = (advocates.unionByName(justices)
+# Every person as Oyez lists them. Cached so the duplicate check reads the same rows as the dedup.
+participants_raw = advocates.unionByName(justices).cache()
+
+slv_case_participant = (participants_raw
     .dropDuplicates(["docket", "speaker_id"])          # grain guard: one row per person per case
     .withColumn("_processed_at", F.current_timestamp())
     .withColumn("_run_id", F.lit(RUN_ID)))
@@ -407,6 +413,26 @@ for r in res:
 unknown_side = part.filter("role = 'advocate' AND side = 'unknown'").count()
 record("advocate_side_known", "slv_case_participant", unknown_side == 0, unknown_side, 0,
        severity="warn")
+
+# Shape per case (check docs/decisions.md, 2026-12-28, issue #69). The loop runs over
+# verified_dockets, so a case with no participant rows at all is still checked.
+shape = {r.docket: r for r in part.groupBy("docket").agg(
+    F.count(F.when(F.col("role") == "justice", 1)).alias("justices"),
+    F.count(F.when((F.col("role") == "advocate") & (F.col("side") == "petitioner"), 1)).alias("petitioner"),
+    F.count(F.when((F.col("role") == "advocate") & (F.col("side") == "respondent"), 1)).alias("respondent"),
+).collect()}
+for d in sorted(verified_dockets):
+    justices_n, pet, resp = (shape[d].justices, shape[d].petitioner, shape[d].respondent) if d in shape else (0, 0, 0)
+    # 1 to 8 justices is only a warning: recusals and vacancies shrink the bench
+    record(f"case_has_bench_{d}", "slv_case_participant", justices_n == 9, justices_n, 9,
+           severity="warn" if 1 <= justices_n <= 9 else "error")
+    record(f"case_has_both_sides_{d}", "slv_case_participant", pet > 0 and resp > 0,
+           f"petitioner={pet}, respondent={resp}", "at least 1 each")
+
+# Grain (blocking): dropDuplicates keeps an arbitrary row, so a repeated person could lose a side.
+dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
+              participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
+record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
 
 schema = ("check_id string, layer string, table_name string, status string, observed string, "
           "expected string, severity string, run_id string, checked_at timestamp")
