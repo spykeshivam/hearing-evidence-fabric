@@ -46,7 +46,7 @@
 # - MP3 sha1 equals CourtListener's sha1 (warn)
 # - each raw JSON payload matches its data contract (error)
 # 
-# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID`.
+# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID` and the definitions the other cells share.
 
 
 # CELL ********************
@@ -57,12 +57,25 @@ run setup.
 One RUN_ID per notebook run, set before any table is written, so every bronze table and
 every check row from this run carry the same id. Check docs/decisions.md, 2026-11-16
 (run id) for more details.
+
+Also defines what several cells share: BASE (where the raw files are), DQ_SCHEMA (the
+columns and types of ops.dq_results) and record(). Each check cell starts its own empty
+`results` list, fills it through record() and appends it to ops.dq_results.
 """
 import uuid
 from datetime import datetime, timezone
 
 RUN_ID = str(uuid.uuid4())
 RUN_STARTED_AT = datetime.now(timezone.utc)
+BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
+DQ_SCHEMA = "check_id string, layer string, table_name string, status string, " \
+            "observed string, expected string, severity string, run_id string, checked_at timestamp"
+
+def record(check_id, layer, table, ok, observed, expected, severity="error"):
+    """Append one check result to `results`, tagged with RUN_ID; 'error' stops the run, 'warn' is logged only."""
+    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
+                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
+
 print("run:", RUN_ID)
 
 # METADATA ********************
@@ -203,8 +216,6 @@ import os
 from pyspark.sql import functions as F
 from pyspark.sql import Window
 
-BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
-
 # Latest manifest row per file. The manifest repeats every file in every batch,
 # so row_number() = 1 over batch_id DESC picks the most recent listing.
 w = Window.partitionBy("s3_key").orderBy(F.col("batch_id").desc())
@@ -226,13 +237,12 @@ for source in ("courtlistener", "oyez"):
                 skipped[key] = "not in manifest"
 
 spark.sql("CREATE SCHEMA IF NOT EXISTS lh_bronze.ops")   # operational tables live apart from business data
-upload_failed = [f"upload_status_{k}" for k in sorted(skipped)]
-if skipped:
-    schema = "check_id string, layer string, table_name string, status string, " \
-             "observed string, expected string, severity string, run_id string, checked_at timestamp"
-    out = spark.createDataFrame(
-        [(f"upload_status_{k}", "bronze", "brz_object_manifest", "FAIL", skipped[k],
-          "uploaded", "error", RUN_ID, RUN_STARTED_AT) for k in sorted(skipped)], schema)
+results = []
+for key in sorted(skipped):
+    record(f"upload_status_{key}", "bronze", "brz_object_manifest", False, skipped[key], "uploaded")
+upload_failed = [r[0] for r in results]
+if results:
+    out = spark.createDataFrame(results, DQ_SCHEMA)
     out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
     out.select("check_id", "observed", "expected").show(truncate=False)
 print(f"{len(status)} files in the manifest, {len(skipped)} skipped")
@@ -344,16 +354,9 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 #  2. MP3 sha1 equals CourtListener's own sha1 (warn: it does not match the served MP3)
 # =====================================================================
 import hashlib
-from datetime import datetime, timezone
 from pyspark.sql import functions as F
 
-BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
 results = []
-
-def record(check_id, layer, table, ok, observed, expected, severity="error"):
-    # severity: "error" stops the run, "warn" is logged only
-    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
-                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
 
 # CourtListener's own sha1, read from the raw audio_meta JSON, keyed by docket.
 cl_sha1 = {r.docket: r.sha1 for r in
@@ -381,9 +384,7 @@ for r in vouched.filter("kind = 'audio'").collect():
            s1 == cl_sha1.get(docket), s1[:12], str(cl_sha1.get(docket))[:12],
            severity="warn")
 
-schema = "check_id string, layer string, table_name string, status string, " \
-         "observed string, expected string, severity string, run_id string, checked_at timestamp"
-out = spark.createDataFrame(results, schema)          # build the results table
+out = spark.createDataFrame(results, DQ_SCHEMA)       # build the results table
 # Write every result, PASS included: silver's docket gate reads the audio_sha256_ PASS rows.
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
@@ -417,15 +418,9 @@ if failed:
 # =====================================================================
 import json
 import yaml, jsonschema
-from datetime import datetime, timezone
 
-BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
 MAX_ERRORS_SHOWN = 5                        # per file, so one bad array can't flood the table
 results = []
-
-def record(check_id, layer, table, ok, observed, expected, severity="error"):
-    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
-                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
 
 def field(e):
     """Return the dotted path of the field a schema error points to, e.g. sections.0.turns.3.start."""
@@ -468,9 +463,7 @@ for table, schema, unwrap in CHECKS:
         expected = "; ".join(f"{field(e)}: {e.validator}={e.validator_value}" for e in shown) + suffix
         record(check_id, "bronze", table, False, observed, expected)
 
-dq_schema = "check_id string, layer string, table_name string, status string, " \
-            "observed string, expected string, severity string, run_id string, checked_at timestamp"
-out = spark.createDataFrame(results, dq_schema)
+out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
 n_fail = sum(r[3] == "FAIL" for r in results)
