@@ -432,7 +432,7 @@ for d in sorted(verified_dockets):
 # Grain (blocking): dropDuplicates keeps an arbitrary row, so a repeated person could lose a side.
 dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
               participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
-record("participant_no_dup_before_dedup", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
+record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
 
 schema = ("check_id string, layer string, table_name string, status string, observed string, "
           "expected string, severity string, run_id string, checked_at timestamp")
