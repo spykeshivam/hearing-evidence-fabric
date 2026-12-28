@@ -231,7 +231,5 @@ short prompts also dropped the grading rules and, for Q15, the transcript text.
 - A separate judge model, given the question, expected answer and actual answer, with
   structured output (a verdict and a stored critique); retry judge errors (issue
   [#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
-- Version the bank from its content (issue
-  [#72](https://github.com/spykeshivam/hearing-evidence-fabric/issues/72)).
 - Shape checks on `slv_case_participant` (issue
   [#69](https://github.com/spykeshivam/hearing-evidence-fabric/issues/69)).

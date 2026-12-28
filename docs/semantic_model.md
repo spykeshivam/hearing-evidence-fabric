@@ -115,9 +115,9 @@ How the filter flows:
   an unrestricted case, such as a justice, stays visible. Every turn of a hidden speaker is
   already restricted, so this filter removes no further turns.
 
-The role has no members. It was tested on 2026-12-24 by querying `sm_hearing_evidence` from a
+The role has no members. It was tested on 2026-12-28 by querying `sm_hearing_evidence` from a
 notebook with `sempy.fabric.evaluate_dax`, with and without `role="GeneralCounsel"` (issue
-[#47](https://github.com/spykeshivam/hearing-evidence-fabric/issues/47)). "Test as role" in the
+[#97](https://github.com/spykeshivam/hearing-evidence-fabric/issues/97)). "Test as role" in the
 Fabric UI does not work for this model, because it does not support Single Sign-On.
 
 | | Owner | GeneralCounsel |
@@ -126,10 +126,12 @@ Fabric UI does not work for this model, because it does not support Single Sign-
 | Cases | 17 | 15 |
 | Speaker turns | 6,061 | 5,005 |
 | Evidence index rows | 6,061 | 5,005 |
+| `dim_speaker` rows | 52 | 47 |
 
 The role hides 21-1496 and 23-970, the two restricted matters, from `dim_case` and
-`dim_hearing`, and their turns and evidence rows follow from `dim_case`. The `dim_speaker`
-filter was added after this test and has not yet been tested in Fabric (issue [#97](https://github.com/spykeshivam/hearing-evidence-fabric/issues/97)).
+`dim_hearing`, and their turns and evidence rows follow from `dim_case`. From `dim_speaker` it hides
+five rows: the four advocates whose turns are all in the restricted matters, and the `Unknown`
+row, which has no turns. These are exactly the speakers with no turn in an unrestricted case.
 
 Limit: RLS applies to users with Viewer access or read permission on the model. Workspace
 Admin, Member and Contributor users see every row.

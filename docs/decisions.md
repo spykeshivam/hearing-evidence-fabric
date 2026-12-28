@@ -33,7 +33,11 @@ it. `dim_speaker` sits on the "one" side of a single-direction relationship from
 
 **Alternatives considered:** Leaving the names visible and documenting it.
 
-**Result:** Not yet tested in Fabric (issue #97).
+**Result:** Tested on 2026-12-28 by querying `sm_hearing_evidence` from a notebook with
+`sempy.fabric.evaluate_dax`, with and without `role="GeneralCounsel"`. The role sees 47 of the
+52 `dim_speaker` rows. The five hidden rows are the four advocates whose turns are all in
+21-1496 or 23-970, and the `Unknown` row, which has no turns. The role still sees 15 hearings,
+15 cases, 5,005 turns and 5,005 evidence rows.
 
 ## 2026-12-23: The GeneralCounsel role also filters dim_hearing (issue #47)
 
