@@ -52,7 +52,7 @@
 # - Unknown-speaker share below 5% (warn)
 # - the evidence index's restricted flag matches `dim_case` (error)
 # 
-# **Run**: default lakehouse `lh_silver`, Run all, after a passing silver run. The first cell sets `RUN_ID`.
+# **Run**: default lakehouse `lh_silver`, Run all, after a passing silver run. The first cell sets `RUN_ID` and the shared definitions.
 
 
 # CELL ********************
@@ -63,12 +63,20 @@ run setup.
 One RUN_ID per notebook run, set before any table is written, so every gold table and
 every check row from this run carry the same id. Check docs/decisions.md, 2026-11-16
 (run id) for more details.
+
+Also defines the lakehouse names and DQ_SCHEMA, the columns and types of
+ops.dq_results, for the cells below.
 """
 import uuid
 from datetime import datetime, timezone
 
 RUN_ID = str(uuid.uuid4())
 RUN_STARTED_AT = datetime.now(timezone.utc)
+SLV, GLD = "lh_silver.dbo", "lh_gold.dbo"
+SLV_OPS = "lh_silver.ops"   # check logs sit in each lakehouse's ops schema
+GLD_OPS = "lh_gold.ops"
+DQ_SCHEMA = "check_id string, layer string, table_name string, status string, " \
+            "observed string, expected string, severity string, run_id string, checked_at timestamp"
 print("run:", RUN_ID)
 
 # METADATA ********************
@@ -89,9 +97,6 @@ valid silver would produce misleading totals. In a pipeline, a failed silver not
 already stops this one; this gate also protects manual runs.
 """
 from pyspark.sql import functions as F
-
-SLV, GLD = "lh_silver.dbo", "lh_gold.dbo"
-SLV_OPS = "lh_silver.ops"   # check logs sit in each lakehouse's ops schema
 
 sdq = spark.table(f"{SLV_OPS}.dq_results")
 last = sdq.orderBy(F.col("checked_at").desc()).first()["run_id"]   # most recent silver check run
@@ -229,7 +234,7 @@ resolves (referential integrity), counts reconcile to silver, and restricted mat
 flagged consistently in the serving table. Results go to the ops schema, which separates
 operational tables from business tables.
 """
-spark.sql("CREATE SCHEMA IF NOT EXISTS lh_gold.ops")    # operational tables live apart from business data
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {GLD_OPS}")    # operational tables live apart from business data
 results = []
 
 def record(check_id, table, ok, observed, expected, severity="error"):
@@ -271,10 +276,8 @@ mismatch = (g("gold_evidence_index").select("docket", "is_restricted").distinct(
             .filter("is_restricted <> ref").count())
 record("restricted_flag_consistent", "gold_evidence_index", mismatch == 0, mismatch, 0)
 
-schema = ("check_id string, layer string, table_name string, status string, observed string, "
-          "expected string, severity string, run_id string, checked_at timestamp")
-out = spark.createDataFrame(results, schema)
-out.write.mode("append").format("delta").saveAsTable("lh_gold.ops.dq_results")
+out = spark.createDataFrame(results, DQ_SCHEMA)
+out.write.mode("append").format("delta").saveAsTable(f"{GLD_OPS}.dq_results")
 display(out)
 
 failed = [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]
