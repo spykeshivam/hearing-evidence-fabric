@@ -37,9 +37,7 @@ silver through its run-level gate, so a hearing never disappears from the platfo
 append-only and skips files already loaded, so keeping the good files is safe. Severity
 `warn`; rejected since silver would then build with a hearing missing.
 
-**Result:** Passed on local Spark with Delta and made-up files: six bad files (one per skip
-reason, two `size_mismatch`) stayed out of every bronze table and were logged as FAILs, and
-all loaded once a later batch marked them `uploaded`. Not yet run in Fabric.
+**Result:** Not yet run in Fabric.
 
 ---
 
