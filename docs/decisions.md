@@ -21,6 +21,31 @@ Template:
 
 ---
 
+## 2026-12-28: Silver checks the participants of every case (issue #69)
+
+**Decision:** `nb_02_silver` adds three checks on `slv_case_participant`:
+
+| check_id | Passes when | On failure |
+| --- | --- | --- |
+| `case_has_bench_<docket>` | 9 justices | error at 0 or more than 9, warn at 1 to 8 |
+| `case_has_both_sides_<docket>` | at least one petitioner-side and one respondent-side advocate | error |
+| `participant_listed_once_per_case` | no `(docket, speaker_id)` repeats before `dropDuplicates` | error |
+
+The per-case checks run over the verified dockets, so a case with no participants fails.
+An amicus counts towards the side they support, as in the `side` column.
+
+**Why:** A missing Oyez field can remove a bench or a side while speaker names still look
+valid. `dropDuplicates` keeps an arbitrary row, so a person listed twice with different
+descriptions could lose a side without a trace. Recusals and vacancies make a bench of
+fewer than 9 legitimate, so that is a warning.
+
+**Alternatives considered:** Blocking below a fixed number of justices; rejected since it
+would stop the run on a legitimate recusal.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-24: The GeneralCounsel role also filters dim_speaker (issue #97)
 
 **Decision:** `roles/GeneralCounsel.tmdl` adds a third table filter, on `dim_speaker`:
