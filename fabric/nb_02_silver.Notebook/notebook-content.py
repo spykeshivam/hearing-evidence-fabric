@@ -55,7 +55,7 @@
 # - each case has at least one petitioner-side and one respondent-side advocate (error)
 # - no person is listed twice in one case in the Oyez data (error)
 # 
-# **Run**: default lakehouse `lh_bronze`, Run all, after a passing bronze run. The first cell installs `mutagen`, which restarts the Python session; the setup cell after it sets `RUN_ID`.
+# **Run**: default lakehouse `lh_bronze`, Run all, after a passing bronze run. The first cell installs `mutagen`, which restarts the Python session; the setup cell after it sets `RUN_ID` and the shared definitions.
 
 
 # CELL ********************
@@ -79,12 +79,22 @@ run setup.
 One RUN_ID per notebook run, set before any table is written, so every silver table and
 every check row from this run carry the same id. Comes after the %pip cell because that
 cell restarts the Python session. Check docs/decisions.md, 2026-11-16 (run id) for more details.
+
+Also defines the lakehouse names, the audio path and DQ_SCHEMA, the columns and types of
+ops.dq_results, for the cells below.
 """
 import uuid
 from datetime import datetime, timezone
 
 RUN_ID = str(uuid.uuid4())
 RUN_STARTED_AT = datetime.now(timezone.utc)
+BRZ = "lh_bronze.dbo"
+SLV = "lh_silver.dbo"
+BRZ_OPS = "lh_bronze.ops"   # check logs sit in each lakehouse's ops schema
+SLV_OPS = "lh_silver.ops"
+AUDIO_ROOT = "/lakehouse/default/Files/he-raw/"   # shortcut mounted as a local path (default lakehouse = lh_bronze)
+DQ_SCHEMA = "check_id string, layer string, table_name string, status string, " \
+            "observed string, expected string, severity string, run_id string, checked_at timestamp"
 print("run:", RUN_ID)
 
 # METADATA ********************
@@ -104,11 +114,6 @@ Bronze accepts everything "as received"; promotion to silver is the controlled s
 """
 from pyspark.sql import functions as F, Window
 from pyspark.sql.types import *
-
-BRZ = "lh_bronze.dbo"
-SLV = "lh_silver.dbo"
-BRZ_OPS = "lh_bronze.ops"   # check logs sit in each lakehouse's ops schema
-SLV_OPS = "lh_silver.ops"
 
 
 def latest(table):
@@ -228,8 +233,6 @@ found to understate 21-1333 and 21-1496 by about 22 minutes, so the provider's v
 as a monitored signal, never as the source of truth.
 """
 import mutagen
-
-AUDIO_ROOT = "/lakehouse/default/Files/he-raw/"   # shortcut mounted as a local path (default lakehouse = lh_bronze)
 
 
 def measure_duration(s3_key):
@@ -434,9 +437,7 @@ dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
               participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
 record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
 
-schema = ("check_id string, layer string, table_name string, status string, observed string, "
-          "expected string, severity string, run_id string, checked_at timestamp")
-out = spark.createDataFrame(results, schema)
+out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").format("delta").saveAsTable(f"{SLV_OPS}.dq_results")
 display(out.select("check_id", "status", "severity", "observed", "expected"))
 
