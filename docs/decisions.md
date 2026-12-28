@@ -21,6 +21,26 @@ Template:
 
 ---
 
+## 2026-12-28: Bronze loads only files the manifest confirms as uploaded (issue #59)
+
+**Decision:** `nb_01_bronze_ingest` loads or hashes a file only if its latest manifest row
+has `upload_status = 'uploaded'`. Every other file (`size_mismatch`, `missing`,
+`not_attempted`, an empty status, or a file in the shortcut that no manifest lists) is
+skipped and written to `ops.dq_results` as an error-level FAIL named
+`upload_status_<s3_key>`. The run loads the good files, hashes the good MP3s, then stops.
+
+**Why:** The manifest records whether S3 holds each file at the expected size, so a file
+without that confirmation may be partial. The FAIL makes the skip visible and blocks
+silver through its run-level gate, so a hearing never disappears from the platform silently.
+
+**Alternatives considered:** Stopping before any file loads; rejected since bronze is
+append-only and skips files already loaded, so keeping the good files is safe. Severity
+`warn`; rejected since silver would then build with a hearing missing.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-28: Silver checks the participants of every case (issue #69)
 
 **Decision:** `nb_02_silver` adds three checks on `slv_case_participant`:

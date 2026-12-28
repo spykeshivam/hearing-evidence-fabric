@@ -38,12 +38,15 @@
 #
 # Every table carries `_run_id`, the id of the notebook run that wrote it; `dq_results` rows carry the same id.
 # 
+# **Gate**: a file is loaded or hashed only if its latest manifest row has `upload_status = 'uploaded'`. Every other file is skipped and recorded as a FAIL. The run loads the remaining files, then stops at the audio check cell, so silver stays blocked.
+# 
 # **Checks** (error stops the run, warn is logged only)
+# - every file is listed in the manifest and confirmed uploaded (error)
 # - MP3 sha256 equals the manifest sha256 (error)
 # - MP3 sha1 equals CourtListener's sha1 (warn)
 # - each raw JSON payload matches its data contract (error)
 # 
-# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID`.
+# **Run**: default lakehouse `lh_bronze`, Run all. Safe to rerun: batches and files already loaded (same `s3_key` and sha256) are skipped. The first cell sets `RUN_ID` and the definitions the other cells share.
 
 
 # CELL ********************
@@ -54,12 +57,25 @@ run setup.
 One RUN_ID per notebook run, set before any table is written, so every bronze table and
 every check row from this run carry the same id. Check docs/decisions.md, 2026-11-16
 (run id) for more details.
+
+Also defines what several cells share: BASE (where the raw files are), DQ_SCHEMA (the
+columns and types of ops.dq_results) and record(). Each check cell starts its own empty
+`results` list, fills it through record() and appends it to ops.dq_results.
 """
 import uuid
 from datetime import datetime, timezone
 
 RUN_ID = str(uuid.uuid4())
 RUN_STARTED_AT = datetime.now(timezone.utc)
+BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
+DQ_SCHEMA = "check_id string, layer string, table_name string, status string, " \
+            "observed string, expected string, severity string, run_id string, checked_at timestamp"
+
+def record(check_id, layer, table, ok, observed, expected, severity="error"):
+    """Append one check result to `results`, tagged with RUN_ID; 'error' stops the run, 'warn' is logged only."""
+    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
+                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
+
 print("run:", RUN_ID)
 
 # METADATA ********************
@@ -188,17 +204,17 @@ print("table rows:", spark.table(TABLE).count())
 # CELL ********************
 
 # =====================================================================
-# nb_01_bronze_ingest | cell: load the raw JSON files into bronze tables
-# Source : Files/he-raw/{courtlistener,oyez}/... *.json  (via S3 shortcut)
-# Target : dbo.brz_docket, brz_audio_meta, brz_oyez_case, brz_oyez_transcript
-# Rule   : one row per FILE. The whole JSON text is stored untouched in
-#          `payload`; parsing is silver's job. Provenance comes from the
-#          manifest. Safe to rerun: a file already loaded (same s3_key and
-#          same sha256) is skipped.
+# nb_01_bronze_ingest | cell: upload gate
+# Source : dbo.brz_object_manifest, plus the files present in the shortcut
+# Rule   : a file enters bronze only if its latest manifest row has
+#          upload_status = 'uploaded'. Check docs/decisions.md, 2026-12-28.
+# Output : `vouched` (the manifest rows the next cells load and hash) and
+#          one FAIL per skipped file in ops.dq_results. The audio check cell
+#          stops the run if anything was skipped.
 # =====================================================================
+import os
 from pyspark.sql import functions as F
 from pyspark.sql import Window
-
 
 # Latest manifest row per file. The manifest repeats every file in every batch,
 # so row_number() = 1 over batch_id DESC picks the most recent listing.
@@ -206,10 +222,55 @@ w = Window.partitionBy("s3_key").orderBy(F.col("batch_id").desc())
 latest = (
     spark.table("dbo.brz_object_manifest")
     .withColumn("_rn", F.row_number().over(w))
-    .filter("_rn = 1")
-    .select("s3_key", "sha256", "bytes", "retrieved_at", "source_url",
-            "licence_id", "upload_status")
+    .filter("_rn = 1").drop("_rn")
 )
+vouched = latest.filter("upload_status = 'uploaded'")
+
+# Every skipped file and the reason: its status, NULL included, or not listed at all.
+status = {r.s3_key: r.upload_status for r in latest.select("s3_key", "upload_status").collect()}
+skipped = {k: str(v) for k, v in status.items() if v != "uploaded"}
+for source in ("courtlistener", "oyez"):
+    for folder, _, names in os.walk(BASE + source):
+        for name in names:
+            key = os.path.relpath(os.path.join(folder, name), BASE)
+            if key not in status:
+                skipped[key] = "not in manifest"
+
+spark.sql("CREATE SCHEMA IF NOT EXISTS lh_bronze.ops")   # operational tables live apart from business data
+results = []
+for key in sorted(skipped):
+    record(f"upload_status_{key}", "bronze", "brz_object_manifest", False, skipped[key], "uploaded")
+upload_failed = [r[0] for r in results]
+if results:
+    out = spark.createDataFrame(results, DQ_SCHEMA)
+    out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
+    out.select("check_id", "observed", "expected").show(truncate=False)
+print(f"{len(status)} files in the manifest, {len(skipped)} skipped")
+
+# METADATA ********************
+
+# META {
+# META   "language": "python",
+# META   "language_group": "synapse_pyspark"
+# META }
+
+# CELL ********************
+
+# =====================================================================
+# nb_01_bronze_ingest | cell: load the raw JSON files into bronze tables
+# Source : Files/he-raw/{courtlistener,oyez}/... *.json  (via S3 shortcut)
+# Target : dbo.brz_docket, brz_audio_meta, brz_oyez_case, brz_oyez_transcript
+# Rule   : one row per FILE. The whole JSON text is stored untouched in
+#          `payload`; parsing is silver's job. Provenance comes from the
+#          manifest. Only files that passed the upload gate are loaded.
+#          Safe to rerun: a file already loaded (same s3_key and same
+#          sha256) is skipped.
+# =====================================================================
+from pyspark.sql import functions as F
+
+# Provenance columns of the files that passed the upload gate.
+provenance = vouched.select("s3_key", "sha256", "bytes", "retrieved_at", "source_url",
+                            "licence_id", "upload_status")
 
 def load_raw_json(kind, glob, table):
     """Load every JSON file matching `glob` into `table`, appending only new files."""
@@ -221,11 +282,11 @@ def load_raw_json(kind, glob, table):
         .withColumn("_source_file", F.input_file_name())  # full OneLake path of the json  glob file
         # Cut the full path down to the S3 key, so we can join the manifest.
         .withColumn("s3_key", F.regexp_extract("_source_file", r"/Files/he-raw/(.*)$", 1))
-        .join(latest, "s3_key", "left")                  # add sha256, retrieved_at, ...
+        .join(provenance, "s3_key")                      # keep vouched files, add sha256, retrieved_at, ...
         # kind, _ingested_at, _run_id — added here, during this Fabric ingestion run (bronze stage).
         # sha256, retrieved_at, source_url, licence_id, upload_status — these were 
         # computed/recorded locally by fetch_and_stage.py during the fetch/upload stage, 
-        # written into the manifest CSV, and only arrive in this cell via the join to latest.
+        # written into the manifest CSV, and only arrive in this cell via the join to provenance.
         .withColumn("kind", F.lit(kind))
         .withColumn("_ingested_at", F.current_timestamp())
         .withColumn("_run_id", F.lit(RUN_ID))
@@ -293,22 +354,9 @@ spark.sql("DESCRIBE HISTORY dbo.brz_oyez_transcript").select("version", "timesta
 #  2. MP3 sha1 equals CourtListener's own sha1 (warn: it does not match the served MP3)
 # =====================================================================
 import hashlib
-from datetime import datetime, timezone
-from pyspark.sql import functions as F, Window
+from pyspark.sql import functions as F
 
-BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
-spark.sql("CREATE SCHEMA IF NOT EXISTS lh_bronze.ops")   # operational tables live apart from business data
 results = []
-
-def record(check_id, layer, table, ok, observed, expected, severity="error"):
-    # severity: "error" stops the run, "warn" is logged only
-    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
-                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
-
-# Latest manifest row per file (the manifest repeats every file in each batch).
-w = Window.partitionBy("s3_key").orderBy(F.col("batch_id").desc())
-man = (spark.table("dbo.brz_object_manifest")
-       .withColumn("_rn", F.row_number().over(w)).filter("_rn = 1"))
 
 # CourtListener's own sha1, read from the raw audio_meta JSON, keyed by docket.
 cl_sha1 = {r.docket: r.sha1 for r in
@@ -324,7 +372,8 @@ def hashes(path):
             h256.update(chunk); h1.update(chunk)
     return h256.hexdigest(), h1.hexdigest()
 
-for r in man.filter("kind = 'audio'").collect():
+# `vouched` comes from the upload gate cell: a skipped MP3 is never opened.
+for r in vouched.filter("kind = 'audio'").collect():
     docket = r.s3_key.split("scotus_")[1].rsplit(".", 1)[0]
     s256, s1 = hashes(BASE + r.s3_key)
     record(f"audio_sha256_{docket}", "bronze", "brz_object_manifest",
@@ -335,9 +384,7 @@ for r in man.filter("kind = 'audio'").collect():
            s1 == cl_sha1.get(docket), s1[:12], str(cl_sha1.get(docket))[:12],
            severity="warn")
 
-schema = "check_id string, layer string, table_name string, status string, " \
-         "observed string, expected string, severity string, run_id string, checked_at timestamp"
-out = spark.createDataFrame(results, schema)          # build the results table
+out = spark.createDataFrame(results, DQ_SCHEMA)       # build the results table
 # Write every result, PASS included: silver's docket gate reads the audio_sha256_ PASS rows.
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
@@ -346,8 +393,8 @@ print(f"{len(results)} hash checks, {n_fail} failed")
 if n_fail:
     out.filter("status = 'FAIL'").select("check_id", "status", "severity", "observed", "expected").show(truncate=False)
 
-# Fail loudly on blocking checks only
-failed = [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]   # r[3]=status, r[6]=severity
+# Fail loudly on blocking checks only, including files the upload gate skipped
+failed = upload_failed + [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]   # r[3]=status, r[6]=severity
 if failed:
     raise AssertionError(f"Bronze verification failed: {failed}")
 
@@ -371,15 +418,9 @@ if failed:
 # =====================================================================
 import json
 import yaml, jsonschema
-from datetime import datetime, timezone
 
-BASE = "/lakehouse/default/Files/he-raw/"   # the shortcut as a local folder
 MAX_ERRORS_SHOWN = 5                        # per file, so one bad array can't flood the table
 results = []
-
-def record(check_id, layer, table, ok, observed, expected, severity="error"):
-    results.append((check_id, layer, table, "PASS" if ok else "FAIL",
-                    str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
 
 def field(e):
     """Return the dotted path of the field a schema error points to, e.g. sections.0.turns.3.start."""
@@ -422,9 +463,7 @@ for table, schema, unwrap in CHECKS:
         expected = "; ".join(f"{field(e)}: {e.validator}={e.validator_value}" for e in shown) + suffix
         record(check_id, "bronze", table, False, observed, expected)
 
-dq_schema = "check_id string, layer string, table_name string, status string, " \
-            "observed string, expected string, severity string, run_id string, checked_at timestamp"
-out = spark.createDataFrame(results, dq_schema)
+out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
 n_fail = sum(r[3] == "FAIL" for r in results)
