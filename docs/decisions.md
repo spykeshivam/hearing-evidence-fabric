@@ -21,6 +21,23 @@ Template:
 
 ---
 
+## 2026-12-29: Silver's logic sits in functions inside the notebook (issue #54)
+
+**Decision:** The parsing, side rule, gate and check rules of `nb_02_silver` are functions in
+cells whose docstring starts with `definitions`. Those cells hold only imports, schemas and
+functions, and read and write no tables or files. The cells after them read tables, open MP3s,
+call the functions and write.
+
+**Why:** A test can load the `definitions` cells from the notebook file and call the functions
+with its own data. The notebook file stays the single copy of the code, so what a test loads
+is what Fabric runs.
+
+**Alternatives considered:** Moving the functions to `src/hearing_evidence/`, as issue #54
+proposes; Fabric would then need the package installed in the notebook session. Keeping a
+second copy in `src/` for tests; the two copies would drift apart.
+
+---
+
 ## 2026-12-28: Add 24 tech-related candidates to reach about 30 hearings
 
 **Decision:** `config/hearings.yaml` gains 24 candidates, bringing it to 53. In 18 the
