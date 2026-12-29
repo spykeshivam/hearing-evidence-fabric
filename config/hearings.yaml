@@ -34,8 +34,6 @@ hearings:
   - {term: 2025, docket: "24-171", name: "Cox Communications, Inc. v. Sony Music Entertainment"}
   - {term: 2025, docket: "25-112", name: "Chatrie v. United States"}
   - {term: 2025, docket: "24-856", name: "Cisco Systems, Inc. v. Doe I"}
-  - {term: 2023, docket: "22-277", name: "Moody v. NetChoice, LLC"}
-  - {term: 2023, docket: "22-555", name: "NetChoice, LLC v. Paxton"}
   - {term: 2010, docket: "10-779", name: "Sorrell v. IMS Health Inc."}
   - {term: 2010, docket: "09-1279", name: "FCC v. AT&T Inc."}
   - {term: 2011, docket: "10-1195", name: "Mims v. Arrow Financial Services, LLC"}
