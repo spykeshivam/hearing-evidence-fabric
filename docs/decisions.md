@@ -35,8 +35,11 @@ were argued between 2014 and 2021, so the new candidates are argued outside thos
 **Alternatives considered:** General copyright and trademark cases; rejected to keep the
 dataset about technology.
 
-**Result:** Docket numbers and argument dates match supremecourt.gov. The Oyez check of the
-scope rule and the fetch are still to be run.
+**Result:** Checked with a `--no-upload` fetch on 2026-12-28 (results in the comments on
+PR #105). 17 of the 24 pass. 5 have no audio linked on CourtListener (10-1195, 12-815, 12-873,
+12-398, 12-1036). 2 fail the scope rule and are removed from the config: 22-277 and 22-555
+(the NetChoice pair), which Oyez lists as additional dockets of each other. The config holds
+51 candidates.
 
 ---
 
