@@ -196,8 +196,8 @@ questions:
       the transcript.
 
   - id: Q11
-    version: 2
-    text: "In which hearing did the bench have the largest share of that hearing's speaking time, and in which the smallest? Give both shares."
+    version: 1
+    text: "Which hearing was the most dominated by the bench, and which the least? Give the bench's share of speaking time for each."
     expected_behaviour: answer
     ground_truth_dax: |
       DEFINE
@@ -213,7 +213,7 @@ questions:
       - {rank: "least", docket: "16-341", case: "TC Heartland LLC v. Kraft Food Brands Group LLC", bench_share: 0.23}
     notes: >-
       Bench share = bench speaking minutes / all speaking minutes in the hearing. Both
-      hearings and both shares are needed for a correct answer. The higher share is the largest.
+      hearings and both shares are needed for a correct answer.
 
   - id: Q12
     version: 1
