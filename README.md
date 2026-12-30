@@ -90,7 +90,7 @@ Each layer writes its check results to `ops.dq_results` in its own lakehouse, ap
 
 [`da_hearing_evidence`](fabric/da_hearing_evidence.DataAgent) is a Fabric data agent (preview) over the semantic model that answers questions about speaking time, turns and speakers in natural language. It uses Azure OpenAI with cross-geo processing (check [`docs/decisions.md`](docs/decisions.md), 2026-11-12). [`nb_04_agent_eval`](fabric/nb_04_agent_eval.Notebook/notebook-content.py) runs the question bank in [`eval/`](eval/) against the agent, with an LLM judge, and writes the results to `lh_gold.ops`.
 
-In three identical runs, with every answer graded by hand, the agent passed 12, 13 and 11 of the 16 questions. Two questions failed in all three runs, and two others were regraded because their wording was at fault. [`docs/agent_eval.md`](docs/agent_eval.md) reports the runs, the hand grades and what they found.
+In three identical runs of the agent without instructions, with every answer graded by hand, it passed 12, 13 and 11 of the 16 questions. Two questions failed in all three runs, and two others were regraded because their wording was at fault. [`docs/agent_eval.md`](docs/agent_eval.md) reports the runs, the hand grades and what they found.
 
 ## Limitations
 
@@ -108,14 +108,12 @@ In three identical runs, with every answer graded by hand, the agent passed 12, 
 - The restricted-matter list is set in the gold notebook ([#38](https://github.com/spykeshivam/hearing-evidence-fabric/issues/38)).
 - The rule that assigns an advocate's side has no unit tests.
 - The `GeneralCounsel` role was tested by querying the semantic model as that role; it has not been tested with a real restricted user. It hides the audio links in the model, but the MP3s are public CourtListener files, so anyone who has a URL can play it.
-- The evaluation has few runs, its ground truth is stored as values, and its judge is the agent itself ([#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
+- The evaluation has few runs, and its judge is the agent itself ([#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
 
 ## What's next
 
-- Write the data agent's instructions ([#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92)).
+- Evaluate the data agent with its instructions ([#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92)), the reworded questions ([#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88)) and the shorter judge prompt ([#91](https://github.com/spykeshivam/hearing-evidence-fabric/issues/91)).
 - Run the three notebooks as a Fabric pipeline with alerting ([#40](https://github.com/spykeshivam/hearing-evidence-fabric/issues/40)).
-- Reword eval questions Q8 and Q10 so that each states every rule its answer key depends on ([#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88)).
-- Test a shorter judge prompt to reduce missing verdicts ([#91](https://github.com/spykeshivam/hearing-evidence-fabric/issues/91)).
 - Test the data agent and the `GeneralCounsel` role with a restricted user ([#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
 - Record the model behind the agent and the judge in the eval results ([#90](https://github.com/spykeshivam/hearing-evidence-fabric/issues/90)).
 

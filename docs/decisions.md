@@ -21,6 +21,36 @@ Template:
 
 ---
 
+## 2026-12-30: Agent instructions, clearer questions and a shorter judge prompt (issues #92, #88, #91)
+
+**Decision:** Before the eval on more hearings:
+
+- `da_hearing_evidence` gets agent instructions (answer only from the data, refuse outcomes,
+  name ties, state coverage) and data source instructions (what `side` and `role` hold, which
+  measure to use, keep ties at the cut-off).
+- Nine questions (Q4, Q5, Q8, Q10 to Q15) get a version 2 that states the rule its answer key
+  uses.
+- The judge prompt becomes `critic-v2`, and the expected answer leaves out transcript text.
+- `nb_04_agent_eval` runs each `ground_truth_dax` at the start of a run and grades against the
+  result. It also records the SDK version.
+
+**Why:** Six graded runs show faults in all three parts (`docs/agent_eval.md`, section 4). The
+query rules sit in the data source instructions because Microsoft's page on
+[semantic model sources](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-semantic-model)
+(updated 2026-12-11) says those guide the DAX step; the feature is in preview. An
+[older page](https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices)
+says semantic models do not support them and points to Prep data for AI. Reading the ground
+truth at run time keeps the answer key in step with the data (issue #80, item 9).
+
+**Alternatives considered:** Example queries on the agent; rejected because the agent runs a
+matching example as written, so examples close to the bank would answer the test for it.
+Prep data for AI; rejected because the data source instructions are versioned with the agent.
+Changing one part at a time; it would show what each change does, at three runs per part.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-30: The data agent reads the star schema only
 
 **Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
