@@ -432,10 +432,18 @@ for d in sorted(verified_dockets):
     record(f"case_has_both_sides_{d}", "slv_case_participant", pet > 0 and resp > 0,
            f"petitioner={pet}, respondent={resp}", "at least 1 each")
 
-# Grain (blocking): dropDuplicates keeps an arbitrary row, so a repeated person could lose a side.
-dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
-              participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
-record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
+# Repeated people: dropDuplicates keeps one arbitrary row per person per case. That is safe when
+# the rows agree on role, side and amicus flag (warn), and could lose a side when they differ (error).
+# The struct counts a NULL field as a value, so a row with no description still differs.
+repeated = (participants_raw.groupBy("docket", "speaker_id")
+            .agg(F.count("*").alias("n"),
+                 F.size(F.collect_set(F.struct("role", "side", "is_amicus"))).alias("versions"))
+            .filter("n > 1").collect())
+dups = sorted(f"{r.docket}/{r.speaker_id} x{r.n}" for r in repeated)
+conflicts = sorted(f"{r.docket}/{r.speaker_id}" for r in repeated if r.versions > 1)
+record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0,
+       severity="warn")
+record("repeated_participant_same_side", "slv_case_participant", not conflicts, ", ".join(conflicts) or 0, 0)
 
 out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").format("delta").saveAsTable(f"{SLV_OPS}.dq_results")

@@ -21,6 +21,26 @@ Template:
 
 ---
 
+## 2026-12-30: A repeated participant blocks silver only if the rows disagree
+
+**Decision:** `nb_02_silver` checks people listed more than once in a case with two checks:
+
+| check_id | Passes when | On failure |
+| --- | --- | --- |
+| `participant_listed_once_per_case` | no `(docket, speaker_id)` repeats | warn |
+| `repeated_participant_same_side` | the repeated rows agree on role, side and amicus flag | error |
+
+**Why:** Oyez lists Ginger D. Anders twice in 10-1219 (Kappos v. Hyatt), with two
+descriptions that both name the petitioner. `dropDuplicates` keeps one of the two rows, and
+either one gives the same side. Rows that disagree could lose a side, so they stop the run.
+
+**Alternatives considered:** Editing the staged JSON; rejected since bronze holds the source
+as received. Removing the hearing; rejected since its data is usable.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-30: The data agent reads the star schema only
 
 **Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
