@@ -59,8 +59,9 @@ every check row from this run carry the same id. Check docs/decisions.md, 2026-1
 (run id) for more details.
 
 Also defines what several cells share: BASE (where the raw files are), DQ_SCHEMA (the
-columns and types of ops.dq_results) and record(). Each check cell starts its own empty
-`results` list, fills it through record() and appends it to ops.dq_results.
+columns and types of ops.dq_results), record() and print_summary(). Each check cell starts its
+own empty `results` list, fills it through record(), appends it to ops.dq_results and prints
+its summary.
 """
 import uuid
 from datetime import datetime, timezone
@@ -75,6 +76,12 @@ def record(check_id, layer, table, ok, observed, expected, severity="error"):
     """Append one check result to `results`, tagged with RUN_ID; 'error' stops the run, 'warn' is logged only."""
     results.append((check_id, layer, table, "PASS" if ok else "FAIL",
                     str(observed), str(expected), severity, RUN_ID, RUN_STARTED_AT))
+
+def print_summary(name):
+    """Print how many checks in `results` passed, failed as an error or failed as a warning."""
+    failed = [r[6] for r in results if r[3] == "FAIL"]          # r[3]=status, r[6]=severity
+    print(f"{len(results)} {name} checks: {len(results) - len(failed)} passed, "
+          f"{failed.count('error')} errors (stop the run), {failed.count('warn')} warnings (logged only)")
 
 print("run:", RUN_ID)
 
@@ -388,10 +395,12 @@ out = spark.createDataFrame(results, DQ_SCHEMA)       # build the results table
 # Write every result, PASS included: silver's docket gate reads the audio_sha256_ PASS rows.
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
-n_fail = sum(r[3] == "FAIL" for r in results)
-print(f"{len(results)} hash checks, {n_fail} failed")
-if n_fail:
-    out.filter("status = 'FAIL'").select("check_id", "status", "severity", "observed", "expected").show(truncate=False)
+print_summary("hash")
+if any(r[3] == "FAIL" for r in results):
+    # Errors first, and every row: show() stops at 20 by default
+    (out.filter("status = 'FAIL'").orderBy("severity", "check_id")
+        .select("check_id", "status", "severity", "observed", "expected")
+        .show(len(results), truncate=False))
 
 # Fail loudly on blocking checks only, including files the upload gate skipped
 failed = upload_failed + [r[0] for r in results if r[3] == "FAIL" and r[6] == "error"]   # r[3]=status, r[6]=severity
@@ -466,9 +475,8 @@ for table, schema, unwrap in CHECKS:
 out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").option("mergeSchema", "true").format("delta").saveAsTable("lh_bronze.ops.dq_results")
 
-n_fail = sum(r[3] == "FAIL" for r in results)
-print(f"{len(results)} contract checks, {n_fail} failed")
-if n_fail:
+print_summary("contract")
+if any(r[3] == "FAIL" for r in results):
     display(out.filter("status = 'FAIL'")
                .select("check_id", "severity", "observed", "expected"))
 
