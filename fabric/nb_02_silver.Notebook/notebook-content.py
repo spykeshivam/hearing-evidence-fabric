@@ -53,7 +53,7 @@
 # - every advocate has a known side (warn)
 # - each case has 1 to 9 justices (error), and a full bench of 9 (warn)
 # - each case has at least one petitioner-side and one respondent-side advocate (error)
-# - no person is listed twice in one case in the Oyez data (error)
+# - no person is listed twice in one case with a different role, side or amicus flag (error)
 # 
 # **Run**: default lakehouse `lh_bronze`, Run all, after a passing bronze run. The first cell installs `mutagen`, which restarts the Python session; the setup cell after it sets `RUN_ID` and the shared definitions.
 
@@ -328,8 +328,16 @@ justices = (cases.select("docket", F.explode("j.heard_by").alias("h"))
             F.lit(False).alias("is_amicus"),
             F.lit(None).cast("string").alias("role_description")))
 
-# Every person as Oyez lists them. Cached so the duplicate check reads the same rows as the dedup.
-participants_raw = advocates.unionByName(justices).cache()
+# Every person as Oyez lists them. Cached so the count, the dedup and the check read the same rows.
+listed = advocates.unionByName(justices).cache()
+
+# Remove repeats that agree on person, role and side, and print who was removed.
+# Repeats that disagree stay, and the duplicate check below stops the run.
+same = ["docket", "speaker_id", "role", "side", "is_amicus"]
+participants_raw = listed.dropDuplicates(same).cache()
+repeats = listed.groupBy(same).count().filter("count > 1").collect()
+print(f"{sum(r['count'] - 1 for r in repeats)} repeated entries removed:",
+      sorted(f"{r.docket}/{r.speaker_id} ({r.side}) listed x{r['count']}" for r in repeats))
 
 slv_case_participant = (participants_raw
     .dropDuplicates(["docket", "speaker_id"])          # grain guard: one row per person per case
@@ -432,18 +440,10 @@ for d in sorted(verified_dockets):
     record(f"case_has_both_sides_{d}", "slv_case_participant", pet > 0 and resp > 0,
            f"petitioner={pet}, respondent={resp}", "at least 1 each")
 
-# Repeated people: dropDuplicates keeps one arbitrary row per person per case. That is safe when
-# the rows agree on role, side and amicus flag (warn), and could lose a side when they differ (error).
-# The struct counts a NULL field as a value, so a row with no description still differs.
-repeated = (participants_raw.groupBy("docket", "speaker_id")
-            .agg(F.count("*").alias("n"),
-                 F.size(F.collect_set(F.struct("role", "side", "is_amicus"))).alias("versions"))
-            .filter("n > 1").collect())
-dups = sorted(f"{r.docket}/{r.speaker_id} x{r.n}" for r in repeated)
-conflicts = sorted(f"{r.docket}/{r.speaker_id}" for r in repeated if r.versions > 1)
-record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0,
-       severity="warn")
-record("repeated_participant_same_side", "slv_case_participant", not conflicts, ", ".join(conflicts) or 0, 0)
+# Grain (blocking): dropDuplicates keeps an arbitrary row, so a repeated person could lose a side.
+dups = sorted(f"{r.docket}/{r.speaker_id} x{r['count']}" for r in
+              participants_raw.groupBy("docket", "speaker_id").count().filter("count > 1").collect())
+record("participant_listed_once_per_case", "slv_case_participant", not dups, ", ".join(dups) or 0, 0)
 
 out = spark.createDataFrame(results, DQ_SCHEMA)
 out.write.mode("append").format("delta").saveAsTable(f"{SLV_OPS}.dq_results")

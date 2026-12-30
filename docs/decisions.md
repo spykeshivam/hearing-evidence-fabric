@@ -21,21 +21,20 @@ Template:
 
 ---
 
-## 2026-12-30: A repeated participant blocks silver only if the rows disagree
+## 2026-12-30: Silver removes repeated participants that agree
 
-**Decision:** `nb_02_silver` checks people listed more than once in a case with two checks:
+**Decision:** `nb_02_silver` removes a repeated participant when the entries agree on `docket`,
+`speaker_id`, `role`, `side` and `is_amicus`, and prints who was removed. Repeats that disagree
+stay, and `participant_listed_once_per_case` stops the run on them.
 
-| check_id | Passes when | On failure |
-| --- | --- | --- |
-| `participant_listed_once_per_case` | no `(docket, speaker_id)` repeats | warn |
-| `repeated_participant_same_side` | the repeated rows agree on role, side and amicus flag | error |
+**Why:** Oyez lists Ginger D. Anders twice in 10-1219. Both descriptions name the petitioner, so
+either entry gives the same row in gold. Bronze keeps both entries as Oyez sent them, so the
+file still matches its hash. The comparison leaves out `role_description`, which stays in silver
+for audit.
 
-**Why:** Oyez lists Ginger D. Anders twice in 10-1219 (Kappos v. Hyatt), with two
-descriptions that both name the petitioner. `dropDuplicates` keeps one of the two rows, and
-either one gives the same side. Rows that disagree could lose a side, so they stop the run.
-
-**Alternatives considered:** Editing the staged JSON; rejected since bronze holds the source
-as received. Removing the hearing; rejected since its data is usable.
+**Alternatives considered:** Editing the source file, which breaks the link to what Oyez
+published. Holding the hearing back, which loses a valid hearing. Logging the repeat as a
+warning, which takes a second check.
 
 **Result:** Not yet run in Fabric.
 
