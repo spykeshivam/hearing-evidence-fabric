@@ -236,7 +236,7 @@ short prompts also dropped the grading rules and, for Q15, the transcript text.
 | Input | Version | What it holds |
 | --- | --- | --- |
 | Agent | `v1` | Agent instructions: answer only from the data, refuse questions about outcomes, name every tied row, say how many hearings an answer covers. Data source instructions for the DAX step: what `side` and `role` hold, which measure to use, keep ties at the cut-off. |
-| Bank | bank v3 | Q4, Q5, Q8 and Q10 to Q15 are at version 2; each states the rule its answer key uses. |
+| Bank | bank v3 | Q8, Q10 and Q11 are at version 2; each states the rule its answer key uses. |
 | Ground truth | read at run time | `nb_04_agent_eval` runs every `ground_truth_dax` before it asks the questions. |
 | Judge | `critic-v2` | One question to the judge, four short rules, and no transcript text in the expected answer. |
 
