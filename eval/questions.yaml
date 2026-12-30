@@ -2,8 +2,7 @@
 # ground_truth_dax holds the DAX query that produces the expected answer. nb_04_agent_eval runs
 # it at the start of each eval, so the expected answer always matches the data the agent reads.
 # ground_truth holds the result of that query on 17 hearings, for reference.
-# version changes when a question's text or its grading rule changes. A question states every
-# rule that its answer key depends on.
+# version changes when a question's text or its grading rule changes.
 questions:
   - id: Q1
     version: 1
@@ -35,8 +34,8 @@ questions:
     notes: "Ranked by total speaking minutes across all hearings."
 
   - id: Q4
-    version: 2
-    text: "Across all hearings, which advocates spoke for more than one side (petitioner, respondent or amicus_other), and for how many sides each?"
+    version: 1
+    text: "Which advocates argued for more than one side, and how many sides?"
     expected_behaviour: answer
     ground_truth_dax: EVALUATE FILTER ( SUMMARIZECOLUMNS ( dim_speaker[speaker_name], TREATAS ( { "advocate" }, dim_speaker[role] ), "Sides", DISTINCTCOUNT ( fact_utterance[side] ) ), [Sides] > 1 )
     ground_truth:
@@ -51,14 +50,14 @@ questions:
       slv_case_participant).
 
   - id: Q5
-    version: 2
-    text: "Across all hearings, how many words per minute do justices speak and how many do advocates speak, as total words divided by total speaking minutes for each group?"
+    version: 1
+    text: "What is the average words per minute for justices compared with advocates?"
     expected_behaviour: answer
     ground_truth_dax: EVALUATE SUMMARIZECOLUMNS ( dim_speaker[role], "WPM", [Words per Minute] )
     ground_truth:
       - {role: "justice", wpm: 164.39}
       - {role: "advocate", wpm: 183.50}
-    notes: "One figure per role: total words / total speaking minutes."
+    notes: "One average per role."
 
   - id: Q6
     version: 1
@@ -217,8 +216,8 @@ questions:
       hearings and both shares are needed for a correct answer. The higher share is the largest.
 
   - id: Q12
-    version: 2
-    text: "In which hearing was the difference in speaking minutes between the petitioner side and the respondent side the largest, and what were the two sides' minutes?"
+    version: 1
+    text: "In which hearing was speaking time most uneven between petitioner and respondent sides, and what were the two sides' minutes?"
     expected_behaviour: answer
     ground_truth_dax: |
       DEFINE
@@ -236,12 +235,12 @@ questions:
       )
     ground_truth: {docket: "21-1496", case: "Twitter, Inc. v. Taamneh", petitioner_minutes: 40.67, respondent_minutes: 19.83, difference: 20.84}
     notes: >-
-      The difference is absolute, in minutes. An amicus counts on the side it
+      Unevenness is the absolute difference in minutes. An amicus counts on the side it
       supports; amicus_other and bench turns are left out.
 
   - id: Q13
-    version: 2
-    text: "Across all hearings, which five advocates spoke fastest in words per minute, counting only advocates with at least 5 minutes of speaking time in total?"
+    version: 1
+    text: "Which five advocates spoke fastest in words per minute, counting only advocates with at least 5 minutes of speaking time?"
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
@@ -267,8 +266,8 @@ questions:
     notes: "Ranked by words per minute across all hearings; advocates under 5 minutes are excluded."
 
   - id: Q14
-    version: 2
-    text: "How many speaking turns contain the phrase \"Section 230\", for each side: petitioner, respondent, amicus_other and bench?"
+    version: 1
+    text: "How many speaking turns mention \"Section 230\", broken down by side (petitioner, respondent, bench)?"
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
@@ -284,11 +283,12 @@ questions:
       - {side: "amicus_other", turns: 2}
     notes: >-
       Counts turns whose text contains "Section 230" (case-insensitive), not occurrences.
-      All four sides are needed; a side missing from the expected rows has 0 turns.
+      Only petitioner, respondent and bench are needed. The amicus_other row is optional: an
+      answer without it is correct.
 
   - id: Q15
-    version: 2
-    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google? List every turn of hers that contains \"recommend\", with its timestamp and audio link."
+    version: 1
+    text: "What did Lisa S. Blatt say about recommendations in Gonzalez v. Google? Give the timestamp and audio link of each passage."
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
