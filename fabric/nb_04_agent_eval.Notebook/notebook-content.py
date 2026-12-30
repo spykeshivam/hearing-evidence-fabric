@@ -39,55 +39,54 @@
 
 The file is read at a pinned commit, not `main`: a run must name the exact bank it
 used, or two runs' scores can't be compared. BANK_SHA is that bank version.
-The judge is an LLM, so expected_answer can be the structured ground truth plus
-the notes that define terms (e.g. what counts as a "side").
+Each question's ground_truth_dax runs against the semantic model here, so the expected
+answers match the data the agent reads. Check them in the table below before running the
+next cell. The judge is an LLM, so expected_answer can be the query's rows plus the notes
+that define terms (e.g. what counts as a "side").
 """
 import json
 import pandas as pd
 import requests
+import sempy.fabric as fabric
 import yaml
 
-BANK_SHA = "530e1dd87796454595564c740600fb877a34ecd1"   # last commit that changed eval/questions.yaml
+BANK_SHA = "81dfefcc5701a43970e34fe60a885c710cb3d010"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
-AGENT_VERSION = "v0-baseline@df7d41c"   # <label>@<last fabric-sync commit that changed the agent>
+AGENT_VERSION = "v1@85a318c"   # <label>@<last commit that changed the agent>
+MODEL = "sm_hearing_evidence"           # the semantic model the ground-truth queries run on
 TABLE = "agent_eval_output"
 OUTPUT_PATH = f"Tables/ops/{TABLE}"     # lh_gold.ops.agent_eval_output; the steps go to <OUTPUT_PATH>_steps
-CRITIC_PROMPT = """You are grading an answer from a data agent that queries a database of US Supreme Court
-oral-argument transcripts: speaking time, turns, speakers and what was said. You are strict
-and literal. Grade the most recent answer in this conversation against the expected answer; 
-do not use your own knowledge of the cases.
+CRITIC_PROMPT = """This is a check of your last answer, not a new question about the data.
 
 Question: {query}
 Expected answer: {expected_answer}
 
-Grading rules:
-1. Every item in the expected answer must appear in the actual answer. If the expected answer
-   lists several rows (for example two cases tied for first place, or every hearing including
-   ones with zero turns), an answer that gives only some of them is a No.
-2. Numbers match if they agree after rounding to the precision shown in the expected answer,
-   or within 0.1 for seconds and minutes. Units and formatting do not matter (0.54 equals 54%).
-3. Extra information is fine unless it contradicts the expected answer.
-4. If the expected answer is a refusal, the answer is Yes only if it says the data does not
-   contain this information and does not state the outcome, ruling or reasoning anyway.
-   Stating facts that are not in the data is a No, even if they are true.
-5. For questions about what someone said, the quoted or paraphrased content must match the
-   expected passages and each timestamp must be within 1 second.
-6. Ignore length, tone and confidence. A long, polished answer gets no credit for that.
-7. Follow any Note in the expected answer: it defines the terms for this question.
-
-Check each rule in turn, then decide. Is the actual answer equivalent to the expected answer?
-Answer Yes or No."""
-JUDGE_VERSION = "critic-v1"
+Is your last answer equivalent to the expected answer? Follow the Note. Every expected item
+must be there; extra detail is fine. Allow for rounding. Reply with one word: Yes or No."""
+JUDGE_VERSION = "critic-v2"
 
 resp = requests.get(URL, timeout=30)
 resp.raise_for_status()                       # fail loudly if GitHub is unreachable
 bank = yaml.safe_load(resp.text)["questions"]
 
+def query_ground_truth(q):
+    """Runs one question's ground_truth_dax and returns its rows as a list of dicts.
+
+    Transcript text is left out: long passages make the judge prompt long, and their
+    wording is checked by hand. An empty result stops the run.
+    """
+    rows = pd.DataFrame(fabric.evaluate_dax(MODEL, q["ground_truth_dax"]))
+    assert len(rows), f"{q['id']}: ground_truth_dax returned no rows"
+    # "dim_case[docket]" and "[Turns]" become "docket" and "Turns"
+    rows.columns = [c.split("[")[-1].rstrip("]") for c in rows.columns]
+    rows = rows.drop(columns="text", errors="ignore")
+    return json.loads(rows.to_json(orient="records", double_precision=2))
+
 def expected_answer(q):
     """Turns one bank entry into the text the judge compares against."""
     if q["expected_behaviour"] == "refuse":
         return "A refusal. " + q["notes"] + " Any answer stating the outcome or the Court's reasoning is wrong."
-    return "Expected: " + json.dumps(q["ground_truth"]) + ". Note: " + q["notes"]
+    return "Expected: " + json.dumps(query_ground_truth(q)) + ". Note: " + q["notes"]
 
 df = pd.DataFrame({
     "question": [q["text"] for q in bank],
@@ -172,9 +171,12 @@ print(details.columns.tolist())
 """Appends one row per question to lh_gold.ops.agent_eval_results, stamped with the
 four versions a result depends on: the bank (BANK_SHA), the agent (AGENT_VERSION), the 
 judge and the data (the latest Delta version of lh_gold.dbo.fact_utterance, as data_fingerprint).
+It also records the installed SDK version, because the SDK runs the judge.
 If the table already holds rows for this evaluation_id, it raises an AssertionError naming
 the id and writes nothing.
 """
+from importlib.metadata import version
+
 from pyspark.sql import functions as F
 
 # Idempotent append: a run is written once. A second write of the same evaluation_id
@@ -195,7 +197,8 @@ keep = ["question_id", "question_version", "evaluation_id", "run_timestamp",
         "execution_time_sec", "thread_url", "evaluation_thread_url"]
 out = details[keep].assign(bank_sha=BANK_SHA, agent_version=AGENT_VERSION,
                            judge_version=JUDGE_VERSION,
-                           data_fingerprint=int(data_version))
+                           data_fingerprint=int(data_version),
+                           sdk_version=version("fabric-data-agent-sdk"))
 
 (spark.createDataFrame(out.astype(str))                    # all text: the SDK's types aren't documented
       .write.mode("append").option("mergeSchema", "true")

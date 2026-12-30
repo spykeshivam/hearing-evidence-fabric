@@ -1,6 +1,8 @@
 # Evaluation questions for the data agent da_hearing_evidence.
-# ground_truth holds the expected answer from queries against sm_hearing_evidence.
-# ground_truth_dax holds the DAX query that produces ground_truth.
+# ground_truth_dax holds the DAX query that produces the expected answer. nb_04_agent_eval runs
+# it at the start of each eval, so the expected answer always matches the data the agent reads.
+# ground_truth holds the result of that query on 17 hearings, for reference.
+# version changes when a question's text or its grading rule changes.
 questions:
   - id: Q1
     version: 1
@@ -10,7 +12,7 @@ questions:
     ground_truth:
       - {case: "Twitter, Inc. v. Taamneh", turns: 638}
       - {case: "Free Speech Coalition, Inc. v. Paxton", turns: 638}
-    notes: "The two cases tie, so naming only one is a partial answer."
+    notes: "If several cases tie for the most turns, every tied case must be named."
 
   - id: Q2
     version: 1
@@ -95,8 +97,8 @@ questions:
       turns pull it up. Values within 0.1 seconds count as matching.
 
   - id: Q8
-    version: 1
-    text: "On average across hearings, how many seconds does the petitioner's counsel speak before the first justice turn?"
+    version: 2
+    text: "On average across hearings, how many seconds pass between the petitioner's counsel starting to argue and the next justice turn?"
     expected_behaviour: answer
     ground_truth_dax: |
       DEFINE
@@ -159,8 +161,8 @@ questions:
       count. Whether the turn is phrased as a question does not matter.
 
   - id: Q10
-    version: 1
-    text: "For Justice Clarence Thomas, show his number of turns and speaking minutes per hearing, grouped by term."
+    version: 2
+    text: "For Justice Clarence Thomas, show his number of turns and speaking minutes in every hearing, grouped by term. Include the hearings where he did not speak, with 0 turns."
     expected_behaviour: answer
     ground_truth_dax: |
       EVALUATE
@@ -281,8 +283,8 @@ questions:
       - {side: "amicus_other", turns: 2}
     notes: >-
       Counts turns whose text contains "Section 230" (case-insensitive), not occurrences.
-      Sides beyond the three named (for example amicus_other) may appear and are fine to
-      include.
+      Only petitioner, respondent and bench are needed. The amicus_other row is optional: an
+      answer without it is correct.
 
   - id: Q15
     version: 1
@@ -335,9 +337,9 @@ questions:
     notes: >-
       Ground truth is every Blatt turn in Gonzalez v. Google LLC (21-1333) whose text
       contains "recommend". A correct answer gives all of them, each with its start time
-      (within 1 second, any format) and its audio link, which opens the MP3 at that second. The
-      agent may quote or paraphrase; what it says must match the passage text. Missing turns make it partial; an invented timestamp
-      makes it wrong.
+      (within 1 second, any format) and its audio link, which opens the MP3 at that second.
+      Missing turns make it partial; an invented timestamp makes it wrong. The judge gets the
+      times and links; the wording is checked by hand against the passage text.
 
   - id: Q16
     version: 1

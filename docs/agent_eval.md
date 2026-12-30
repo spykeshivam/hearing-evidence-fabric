@@ -11,7 +11,7 @@ to the judge's verdicts.
 
 | Input | What it is | Recorded as |
 | --- | --- | --- |
-| Bank | Questions, ground truth and grading notes in [`eval/questions.yaml`](../eval/questions.yaml) | `bank_sha`: the commit the notebook reads the bank from (`BANK_SHA`); `question_id` and `question_version` per row |
+| Bank | Questions, ground-truth queries and grading notes in [`eval/questions.yaml`](../eval/questions.yaml) | `bank_sha`: the commit the notebook reads the bank from (`BANK_SHA`); `question_id` and `question_version` per row |
 | Agent | The configuration of `da_hearing_evidence` (instructions, selected tables) | `agent_version`: `<label>@<last fabric-sync commit that changed the agent>` (`AGENT_VERSION`) |
 | Data | The gold tables the agent queries | `data_fingerprint`: the latest Delta version of `lh_gold.dbo.fact_utterance` at run time |
 | Judge | The prompt the judge grades with | `judge_version` (`JUDGE_VERSION`); blank means the SDK's default prompt |
@@ -214,17 +214,14 @@ short prompts also dropped the grading rules and, for Q15, the transcript text.
   [#89](https://github.com/spykeshivam/hearing-evidence-fabric/issues/89)).
 - The SDK leaves the steps table's `dax` column empty for semantic-model sources, so a wrong
   answer cannot be traced to its query.
-- The ground truth is stored as values in `questions.yaml`. When gold changes, the values go
-  stale; `data_fingerprint` records the change and leaves the answer key as it is (issue
-  [#80](https://github.com/spykeshivam/hearing-evidence-fabric/issues/80), item 9).
+- SDK-2 to SDK-7 were graded against the values stored in `questions.yaml`, which come from
+  17 hearings.
 
 ## 6. Next
 
-- Run v1 of the agent, with instructions for ties and refusals (finding a), three times as
-  SDK-5 to SDK-7 (issue [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92)).
-- Reword Q8 and Q10 so that each question states every rule its answer key depends on (issue
-  [#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88)).
-- Test a shorter judge prompt, `critic-v2`, over three runs (issue
+- Run agent v1, bank v3 and judge `critic-v2` (section 7) three times with the same setup, and
+  grade by hand (issues [#92](https://github.com/spykeshivam/hearing-evidence-fabric/issues/92),
+  [#88](https://github.com/spykeshivam/hearing-evidence-fabric/issues/88),
   [#91](https://github.com/spykeshivam/hearing-evidence-fabric/issues/91)).
 - Record the model behind the agent and the judge (issue
   [#90](https://github.com/spykeshivam/hearing-evidence-fabric/issues/90)).
@@ -233,3 +230,17 @@ short prompts also dropped the grading rules and, for Q15, the transcript text.
   [#77](https://github.com/spykeshivam/hearing-evidence-fabric/issues/77)).
 - Shape checks on `slv_case_participant` (issue
   [#69](https://github.com/spykeshivam/hearing-evidence-fabric/issues/69)).
+
+## 7. Setup for the next runs
+
+| Input | Version | What it holds |
+| --- | --- | --- |
+| Agent | `v1` | Agent instructions: answer only from the data, refuse questions about outcomes, name every tied row, say how many hearings an answer covers. Data source instructions for the DAX step: what `side` and `role` hold, which measure to use, keep ties at the cut-off. |
+| Bank | bank v3 | Q8 and Q10 are at version 2; each states the rule its answer key uses. |
+| Ground truth | read at run time | `nb_04_agent_eval` runs every `ground_truth_dax` before it asks the questions. |
+| Judge | `critic-v2` | One question to the judge, four short rules, and no transcript text in the expected answer. |
+
+Agent, bank, judge and data all differ from SDK-5 to SDK-7, so a score from this setup stands
+on its own: the difference from 12, 13 and 11 has no single cause. The instructions were
+written after reading the failures on these 16 questions, so a pass on them is weaker evidence
+than a pass on questions the agent's author has not seen.

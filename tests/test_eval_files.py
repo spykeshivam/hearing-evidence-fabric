@@ -7,13 +7,16 @@ they reach a run, so every result row points at a real question.
 """
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 
 import pytest
 import yaml
 
-EVAL_DIR = Path(__file__).resolve().parents[1] / "eval"
+ROOT = Path(__file__).resolve().parents[1]
+EVAL_DIR = ROOT / "eval"
+AGENT_DRAFT = ROOT / "fabric/da_hearing_evidence.DataAgent/Files/Config/draft"
 QUESTIONS = EVAL_DIR / "questions.yaml"
 RESULTS = EVAL_DIR / "results.csv"
 EXPORT = EVAL_DIR / "runs" / "agent_eval_results.csv"
@@ -143,12 +146,35 @@ def test_export_has_one_row_per_question_per_run():
 
 
 def test_result_rows_reference_questions_and_valid_verdicts(questions):
-    """Every result row has an allowed verdict and points at an existing question version."""
+    """Every result row has an allowed verdict and points at a known question version."""
+    # A past run keeps the version it was asked with, so every version up to the current one counts.
     # CSV values are always strings, so the question versions are compared as strings.
-    known = {(q["id"], str(q["version"])) for q in questions}
+    known = {(q["id"], str(v)) for q in questions for v in range(1, q["version"] + 1)}
     _, rows = read_results()
     # Zero rows passes: the loop body simply never runs.
     for i, row in enumerate(rows, start=2):
         assert row["verdict"] in VERDICTS, f"line {i}: verdict {row['verdict']!r}"
         key = (row["question_id"], row["question_version"])
         assert key in known, f"line {i}: unknown question {key}"
+
+
+def test_agent_instructions_hold_no_eval_answers(questions):
+    """The agent's instructions are set and name no case, docket or person from the ground truth.
+
+    An instruction that names an expected answer would make the eval score meaningless.
+    """
+    stage = json.loads((AGENT_DRAFT / "stage_config.json").read_text(encoding="utf-8"))
+    source_file = AGENT_DRAFT / "semantic-model-sm_hearing_evidence" / "datasource.json"
+    source = json.loads(source_file.read_text(encoding="utf-8"))
+    texts = [stage["aiInstructions"], source["dataSourceInstructions"]]
+    assert all(texts)
+
+    answers = set()
+    for q in questions:
+        truth = q["ground_truth"] or []
+        for row in truth if isinstance(truth, list) else [truth]:
+            answers |= {row[k] for k in ("case", "docket", "speaker", "justice") if k in row}
+    assert answers
+    for text in texts:
+        leaked = [a for a in answers if a.lower() in text.lower()]
+        assert not leaked, leaked
