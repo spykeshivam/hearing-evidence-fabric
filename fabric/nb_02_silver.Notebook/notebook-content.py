@@ -53,7 +53,7 @@
 # - every advocate has a known side (warn)
 # - each case has 1 to 9 justices (error), and a full bench of 9 (warn)
 # - each case has at least one petitioner-side and one respondent-side advocate (error)
-# - no person is listed twice in one case in the Oyez data (error)
+# - no person is listed twice in one case with a different role, side or amicus flag (error)
 # 
 # **Run**: default lakehouse `lh_bronze`, Run all, after a passing bronze run. The first cell installs `mutagen`, which restarts the Python session; the setup cell after it sets `RUN_ID` and the shared definitions.
 
@@ -328,8 +328,16 @@ justices = (cases.select("docket", F.explode("j.heard_by").alias("h"))
             F.lit(False).alias("is_amicus"),
             F.lit(None).cast("string").alias("role_description")))
 
-# Every person as Oyez lists them. Cached so the duplicate check reads the same rows as the dedup.
-participants_raw = advocates.unionByName(justices).cache()
+# Every person as Oyez lists them. Cached so the count, the dedup and the check read the same rows.
+listed = advocates.unionByName(justices).cache()
+
+# Remove repeats that agree on person, role and side, and print who was removed.
+# Repeats that disagree stay, and the duplicate check below stops the run.
+same = ["docket", "speaker_id", "role", "side", "is_amicus"]
+participants_raw = listed.dropDuplicates(same).cache()
+repeats = listed.groupBy(same).count().filter("count > 1").collect()
+print(f"{sum(r['count'] - 1 for r in repeats)} repeated entries removed:",
+      sorted(f"{r.docket}/{r.speaker_id} ({r.side}) listed x{r['count']}" for r in repeats))
 
 slv_case_participant = (participants_raw
     .dropDuplicates(["docket", "speaker_id"])          # grain guard: one row per person per case
