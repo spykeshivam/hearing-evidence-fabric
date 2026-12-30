@@ -21,6 +21,9 @@ Direct Lake reads the gold Delta tables in OneLake directly, with no import copy
 | `dim_speaker` | Dimension | One person (justice or advocate), case-independent, plus an `Unknown` row with key -1. |
 | `gold_evidence_index` | Serving table | One utterance, denormalised for search: text, speaker, side, a timestamped `audio_link` and an `evidence_hash` (sha2-256 of docket, speaker id, side, start, stop and text). |
 
+`gold_evidence_index` gives people the evidence in one table with no joins, and its only extra
+field is `evidence_hash`; the data agent reads the star schema.
+
 The grain of each table is set in [`nb_03_gold`](../fabric/nb_03_gold.Notebook/notebook-content.py).
 
 ## 3. Relationships
