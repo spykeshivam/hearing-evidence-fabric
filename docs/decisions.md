@@ -50,6 +50,25 @@ Changing one part at a time; it would show what each change does, at three runs 
 
 ---
 
+## 2026-12-30: Silver removes repeated participants that agree
+
+**Decision:** `nb_02_silver` removes a repeated participant when the entries agree on `docket`,
+`speaker_id`, `role`, `side` and `is_amicus`, and prints who was removed. Repeats that disagree
+stay, and `participant_listed_once_per_case` stops the run on them.
+
+**Why:** Oyez lists Ginger D. Anders twice in 10-1219. Both descriptions name the petitioner, so
+either entry gives the same row in gold. Bronze keeps both entries as Oyez sent them, so the
+file still matches its hash. The comparison leaves out `role_description`, which stays in silver
+for audit.
+
+**Alternatives considered:** Editing the source file, which breaks the link to what Oyez
+published. Holding the hearing back, which loses a valid hearing. Logging the repeat as a
+warning, which takes a second check.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-30: The data agent reads the star schema only
 
 **Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
