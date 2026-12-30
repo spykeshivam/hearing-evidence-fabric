@@ -21,6 +21,25 @@ Template:
 
 ---
 
+## 2026-12-30: `fact_utterance` holds the transcript text
+
+**Decision:** `nb_03_gold` writes each turn's `text` as a column of `fact_utterance`. The
+column is in `sm_hearing_evidence` and selected in `da_hearing_evidence`.
+`gold_evidence_index` stays as the denormalised search table.
+
+**Why:** Text has the fact's grain, one value per speaker turn. On the fact it can be
+filtered and grouped through `dim_speaker`, `dim_hearing` and `dim_case`; the evidence index
+relates only to `dim_case`. It goes in before the next hearings are loaded, so gold and the
+model change once. The `GeneralCounsel` role filters `fact_utterance` through `dim_case`, so
+the text of restricted turns is filtered with their rows.
+
+**Alternatives considered:** A text dimension; rejected because it would have one row per
+turn, the same size as the fact, and add a join.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-28: Add 24 tech-related candidates to reach about 30 hearings
 
 **Decision:** `config/hearings.yaml` gains 24 candidates, bringing it to 53. In 18 the

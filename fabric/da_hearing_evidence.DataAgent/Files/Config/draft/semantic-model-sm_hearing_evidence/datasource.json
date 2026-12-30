@@ -214,6 +214,15 @@
           "children": []
         },
         {
+          "id": "71f1bb9d-abe0-4c98-b8fb-4a909739f396",
+          "is_selected": true,
+          "display_name": "text",
+          "type": "semantic_model.column",
+          "data_type": "String",
+          "description": null,
+          "children": []
+        },
+        {
           "id": "1e57a439-525d-4339-8697-ae90c854d021",
           "is_selected": true,
           "display_name": "Speaking Minutes",

@@ -158,6 +158,15 @@ table fact_utterance
 
 		annotation SummarizationSetBy = Automatic
 
+	column text
+		dataType: string
+		lineageTag: 71f1bb9d-abe0-4c98-b8fb-4a909739f396
+		sourceLineageTag: text
+		summarizeBy: none
+		sourceColumn: text
+
+		annotation SummarizationSetBy = Automatic
+
 	partition fact_utterance = entity
 		mode: directLake
 		source

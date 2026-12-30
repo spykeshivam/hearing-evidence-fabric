@@ -36,7 +36,7 @@
 # **Outputs** (`lh_gold`)
 # - `dbo.ref_matter_access`: simulated list of restricted matters
 # - `dbo.dim_case`, `dbo.dim_hearing`, `dbo.dim_speaker`: dimensions with deterministic surrogate keys
-# - `dbo.fact_utterance`: one speaker turn
+# - `dbo.fact_utterance`: one speaker turn, with its transcript text
 # - `dbo.gold_evidence_index`: one utterance with text, speaker, side, timestamped audio link and `evidence_hash`
 # - `ops.dq_results`
 # 
@@ -176,9 +176,9 @@ display(dim_case); display(dim_hearing); display(dim_speaker)
 """
 fact_utterance and gold_evidence_index.
 
-fact_utterance grain: one speaker turn; it holds the keys and the measures (duration,
-words) every metric is computed from. Side depends on the case, so it is resolved per
-(docket, speaker_id) and stored on the fact.
+fact_utterance grain: one speaker turn; it holds the keys, the measures (duration,
+words) every metric is computed from, and the turn's transcript text. Side depends on the
+case, so it is resolved per (docket, speaker_id) and stored on the fact.
 gold_evidence_index is a deliberately denormalised serving table for search: one row per
 utterance with the text, who said it, for which side, and a link to the exact second of
 the audio. evidence_hash is the sha2-256 of docket, speaker_id, side, start_s, stop_s and
@@ -199,7 +199,7 @@ base = (turn.join(part.select("docket", "speaker_id", "side", "is_amicus"),
     .withColumn("word_count", F.size(F.split(F.trim("text"), r"\s+"))))
 
 fact_utterance = base.select("utterance_key", "hearing_key", "case_key", "speaker_key", "side",
-                             "is_amicus", "start_s", "stop_s", "duration_s", "word_count")
+                             "is_amicus", "start_s", "stop_s", "duration_s", "word_count", "text")
 
 gold_evidence_index = (base.drop("speaker_name")
     .join(dim_case.select("case_key", "case_name", "is_restricted"), "case_key")
