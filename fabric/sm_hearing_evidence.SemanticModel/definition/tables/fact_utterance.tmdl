@@ -158,6 +158,27 @@ table fact_utterance
 
 		annotation SummarizationSetBy = Automatic
 
+	column text
+		dataType: string
+		lineageTag: 71f1bb9d-abe0-4c98-b8fb-4a909739f396
+		sourceLineageTag: text
+		summarizeBy: none
+		sourceColumn: text
+
+		annotation SummarizationSetBy = Automatic
+
+	column audio_link
+		dataType: string
+		lineageTag: 071685dc-b249-4644-89f0-74b0d3398b4b
+		sourceLineageTag: audio_link
+		dataCategory: WebUrl
+		summarizeBy: none
+		sourceColumn: audio_link
+
+		changedProperty = DataCategory
+
+		annotation SummarizationSetBy = Automatic
+
 	partition fact_utterance = entity
 		mode: directLake
 		source

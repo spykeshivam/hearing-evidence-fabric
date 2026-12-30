@@ -21,6 +21,40 @@ Template:
 
 ---
 
+## 2026-12-30: The data agent reads the star schema only
+
+**Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
+`gold_evidence_index` unselected. The index stays in gold and in the model for search and for
+`evidence_hash`.
+
+**Why:** With one place for the text, the agent has one path to an answer, and it can filter
+quotes by speaker, side, term and hearing.
+
+**Result:** Not yet run in Fabric. In the question bank, the ground-truth DAX of Q14 and Q15
+reads `gold_evidence_index`, which stays in the model.
+
+---
+
+## 2026-12-30: `fact_utterance` holds the transcript text and the audio link
+
+**Decision:** `nb_03_gold` writes each turn's `text` and `audio_link` as columns of
+`fact_utterance`. `base` builds `audio_link` once, from the hearing's `mp3_url` and the second
+the turn starts, and both `fact_utterance` and `gold_evidence_index` select it.
+
+**Why:** Both have the fact's grain, one value per speaker turn. On the fact they can be
+filtered and grouped through `dim_speaker`, `dim_hearing` and `dim_case`; the evidence index
+relates only to `dim_case`. They go in before the next hearings are loaded, so gold and the
+model change once. The `GeneralCounsel` role filters `fact_utterance` through `dim_case`, so
+the text and link of restricted turns are filtered with their rows.
+
+**Alternatives considered:** A text dimension; rejected because it would have one row per
+turn, the same size as the fact, and add a join. A DAX measure for the link; rejected because
+a link belongs to one turn, and a measure would be blank for any other selection.
+
+**Result:** Not yet run in Fabric.
+
+---
+
 ## 2026-12-28: Add 24 tech-related candidates to reach about 30 hearings
 
 **Decision:** `config/hearings.yaml` gains 24 candidates, bringing it to 53. In 18 the

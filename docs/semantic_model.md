@@ -15,11 +15,14 @@ Direct Lake reads the gold Delta tables in OneLake directly, with no import copy
 
 | Table | Role | Grain |
 | --- | --- | --- |
-| `fact_utterance` | Fact | One speaker turn. Holds the keys, `side`, `is_amicus`, timings and `word_count`. |
+| `fact_utterance` | Fact | One speaker turn. Holds the keys, `side`, `is_amicus`, timings, `word_count`, the transcript `text` and a timestamped `audio_link`. |
 | `dim_case` | Dimension | One case (docket). Holds `is_restricted`, the RLS flag. |
 | `dim_hearing` | Dimension | One oral argument, with its MP3 link and durations. The dataset has one hearing per case. |
 | `dim_speaker` | Dimension | One person (justice or advocate), case-independent, plus an `Unknown` row with key -1. |
 | `gold_evidence_index` | Serving table | One utterance, denormalised for search: text, speaker, side, a timestamped `audio_link` and an `evidence_hash` (sha2-256 of docket, speaker id, side, start, stop and text). |
+
+`gold_evidence_index` gives people the evidence in one table with no joins, and its only extra
+field is `evidence_hash`; the data agent reads the star schema.
 
 The grain of each table is set in [`nb_03_gold`](../fabric/nb_03_gold.Notebook/notebook-content.py).
 
@@ -102,8 +105,8 @@ dim_speaker: NOT ISEMPTY(FILTER(RELATEDTABLE(fact_utterance), RELATED(dim_case[i
 How the filter flows:
 
 - `dim_case` shows unrestricted cases only.
-- `fact_utterance` follows through `case_key`, so restricted turns drop out of every measure,
-  including the denominator of Share of Hearing.
+- `fact_utterance` follows through `case_key`, so restricted turns, with their
+  `text` and `audio_link`, drop out of every query and measure, including the denominator of Share of Hearing.
 - `gold_evidence_index` follows through `docket`, so restricted snippets drop out of search.
 - `dim_hearing` sits on the "one" side of a single-direction relationship to the fact, so the
   `dim_case` filter does not reach it. Its own filter looks up each hearing's case and keeps
