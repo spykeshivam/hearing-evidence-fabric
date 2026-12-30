@@ -21,6 +21,24 @@ Template:
 
 ---
 
+## 2026-12-30: The data agent reads the star schema only
+
+**Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
+`gold_evidence_index` unselected. The measure `Audio Link` builds a turn's timestamped link
+from `dim_hearing[mp3_url]` and `fact_utterance[start_s]`. `gold_evidence_index` stays in gold
+and in the model for search and for `evidence_hash`.
+
+**Why:** With one place for the text, the agent has one path to an answer, and it can filter
+quotes by speaker, side, term and hearing. A measure defines the link once, with no stored copy.
+
+**Alternatives considered:** An `audio_link` column on `fact_utterance`; rejected because it
+stores a value that `mp3_url` and `start_s` already give.
+
+**Result:** Not yet run in Fabric. In the question bank, the ground-truth DAX of Q14 and Q15
+reads `gold_evidence_index`, which stays in the model.
+
+---
+
 ## 2026-12-30: `fact_utterance` holds the transcript text
 
 **Decision:** `nb_03_gold` writes each turn's `text` as a column of `fact_utterance`. The

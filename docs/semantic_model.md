@@ -40,7 +40,7 @@ and `gold_evidence_index`.
 
 ## 4. Measures
 
-All four measures live on `fact_utterance`.
+All five measures live on `fact_utterance`.
 
 **Speaking Minutes**: total speaking time of the turns in the current filter, in minutes.
 
@@ -74,6 +74,20 @@ DIVIDE (
 
 ```dax
 DIVIDE ( SUM ( fact_utterance[word_count] ), [Speaking Minutes] )
+```
+
+**Audio Link** (data category Web URL): the recording's MP3 link at the second the turn starts,
+for example `...mp3#t=6827`. It returns a value when exactly one turn is in the current filter,
+and blank otherwise. `RELATED` reads the link from the turn's row in `dim_hearing`.
+
+```dax
+IF (
+    COUNTROWS ( fact_utterance ) = 1,
+    MAXX (
+        fact_utterance,
+        RELATED ( dim_hearing[mp3_url] ) & "#t=" & FORMAT ( INT ( fact_utterance[start_s] ), "0" )
+    )
+)
 ```
 
 ## 5. Hidden columns

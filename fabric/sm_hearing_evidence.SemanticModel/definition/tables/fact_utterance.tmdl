@@ -41,6 +41,20 @@ table fact_utterance
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
+	measure 'Audio Link' =
+			
+			IF (
+			    COUNTROWS ( fact_utterance ) = 1,
+			    MAXX (
+			        fact_utterance,
+			        RELATED ( dim_hearing[mp3_url] ) & "#t=" & FORMAT ( INT ( fact_utterance[start_s] ), "0" )
+			    )
+			)
+		lineageTag: fe2d047e-5b69-4403-9b82-d37bfd6e8d1c
+		dataCategory: WebUrl
+
+		changedProperty = Name
+
 	column utterance_key
 		dataType: int64
 		isHidden
