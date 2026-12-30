@@ -28,7 +28,7 @@ Template:
 - `da_hearing_evidence` gets agent instructions (answer only from the data, refuse outcomes,
   name ties, state coverage) and data source instructions (what `side` and `role` hold, which
   measure to use, keep ties at the cut-off).
-- Three questions (Q8, Q10 and Q11) get a version 2 that states the rule its answer key uses.
+- Two questions (Q8 and Q10) get a version 2 that states the rule its answer key uses.
 - The judge prompt becomes `critic-v2`, and the expected answer leaves out transcript text.
 - `nb_04_agent_eval` runs each `ground_truth_dax` at the start of a run and grades against the
   result. It also records the SDK version.

@@ -50,7 +50,7 @@ import requests
 import sempy.fabric as fabric
 import yaml
 
-BANK_SHA = "59a09339a183b8e2957d9b652e3dda3a293b051a"   # last commit that changed eval/questions.yaml
+BANK_SHA = "81dfefcc5701a43970e34fe60a885c710cb3d010"   # last commit that changed eval/questions.yaml
 URL = f"https://raw.githubusercontent.com/spykeshivam/hearing-evidence-fabric/{BANK_SHA}/eval/questions.yaml"
 AGENT_VERSION = "v1@85a318c"   # <label>@<last commit that changed the agent>
 MODEL = "sm_hearing_evidence"           # the semantic model the ground-truth queries run on
