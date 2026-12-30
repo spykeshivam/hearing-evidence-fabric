@@ -223,6 +223,15 @@
           "children": []
         },
         {
+          "id": "071685dc-b249-4644-89f0-74b0d3398b4b",
+          "is_selected": true,
+          "display_name": "audio_link",
+          "type": "semantic_model.column",
+          "data_type": "String",
+          "description": null,
+          "children": []
+        },
+        {
           "id": "1e57a439-525d-4339-8697-ae90c854d021",
           "is_selected": true,
           "display_name": "Speaking Minutes",
@@ -255,15 +264,6 @@
           "display_name": "Words per Minute",
           "type": "semantic_model.measure",
           "data_type": "Double",
-          "description": null,
-          "children": []
-        },
-        {
-          "id": "fe2d047e-5b69-4403-9b82-d37bfd6e8d1c",
-          "is_selected": true,
-          "display_name": "Audio Link",
-          "type": "semantic_model.measure",
-          "data_type": "String",
           "description": null,
           "children": []
         }

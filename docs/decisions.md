@@ -24,35 +24,32 @@ Template:
 ## 2026-12-30: The data agent reads the star schema only
 
 **Decision:** `da_hearing_evidence` has the fact and the three dimensions selected, and
-`gold_evidence_index` unselected. The measure `Audio Link` builds a turn's timestamped link
-from `dim_hearing[mp3_url]` and `fact_utterance[start_s]`. `gold_evidence_index` stays in gold
-and in the model for search and for `evidence_hash`.
+`gold_evidence_index` unselected. The index stays in gold and in the model for search and for
+`evidence_hash`.
 
 **Why:** With one place for the text, the agent has one path to an answer, and it can filter
-quotes by speaker, side, term and hearing. A measure defines the link once, with no stored copy.
-
-**Alternatives considered:** An `audio_link` column on `fact_utterance`; rejected because it
-stores a value that `mp3_url` and `start_s` already give.
+quotes by speaker, side, term and hearing.
 
 **Result:** Not yet run in Fabric. In the question bank, the ground-truth DAX of Q14 and Q15
 reads `gold_evidence_index`, which stays in the model.
 
 ---
 
-## 2026-12-30: `fact_utterance` holds the transcript text
+## 2026-12-30: `fact_utterance` holds the transcript text and the audio link
 
-**Decision:** `nb_03_gold` writes each turn's `text` as a column of `fact_utterance`. The
-column is in `sm_hearing_evidence` and selected in `da_hearing_evidence`.
-`gold_evidence_index` stays as the denormalised search table.
+**Decision:** `nb_03_gold` writes each turn's `text` and `audio_link` as columns of
+`fact_utterance`. `base` builds `audio_link` once, from the hearing's `mp3_url` and the second
+the turn starts, and both `fact_utterance` and `gold_evidence_index` select it.
 
-**Why:** Text has the fact's grain, one value per speaker turn. On the fact it can be
+**Why:** Both have the fact's grain, one value per speaker turn. On the fact they can be
 filtered and grouped through `dim_speaker`, `dim_hearing` and `dim_case`; the evidence index
-relates only to `dim_case`. It goes in before the next hearings are loaded, so gold and the
+relates only to `dim_case`. They go in before the next hearings are loaded, so gold and the
 model change once. The `GeneralCounsel` role filters `fact_utterance` through `dim_case`, so
-the text of restricted turns is filtered with their rows.
+the text and link of restricted turns are filtered with their rows.
 
 **Alternatives considered:** A text dimension; rejected because it would have one row per
-turn, the same size as the fact, and add a join.
+turn, the same size as the fact, and add a join. A DAX measure for the link; rejected because
+a link belongs to one turn, and a measure would be blank for any other selection.
 
 **Result:** Not yet run in Fabric.
 

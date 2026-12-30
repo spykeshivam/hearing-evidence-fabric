@@ -36,7 +36,7 @@
 # **Outputs** (`lh_gold`)
 # - `dbo.ref_matter_access`: simulated list of restricted matters
 # - `dbo.dim_case`, `dbo.dim_hearing`, `dbo.dim_speaker`: dimensions with deterministic surrogate keys
-# - `dbo.fact_utterance`: one speaker turn, with its transcript text
+# - `dbo.fact_utterance`: one speaker turn, with its transcript text and timestamped audio link
 # - `dbo.gold_evidence_index`: one utterance with text, speaker, side, timestamped audio link and `evidence_hash`
 # - `ops.dq_results`
 # 
@@ -177,8 +177,10 @@ display(dim_case); display(dim_hearing); display(dim_speaker)
 fact_utterance and gold_evidence_index.
 
 fact_utterance grain: one speaker turn; it holds the keys, the measures (duration,
-words) every metric is computed from, and the turn's transcript text. Side depends on the
-case, so it is resolved per (docket, speaker_id) and stored on the fact.
+words) every metric is computed from, and the turn's transcript text and audio_link. Side
+depends on the case, so it is resolved per (docket, speaker_id) and stored on the fact.
+audio_link is the hearing's mp3_url at the second the turn starts; base builds it once for
+both tables.
 gold_evidence_index is a deliberately denormalised serving table for search: one row per
 utterance with the text, who said it, for which side, and a link to the exact second of
 the audio. evidence_hash is the sha2-256 of docket, speaker_id, side, start_s, stop_s and
@@ -196,20 +198,20 @@ base = (turn.join(part.select("docket", "speaker_id", "side", "is_amicus"),
     .withColumn("hearing_key", skey("docket"))
     .withColumn("case_key", skey("docket"))
     .withColumn("duration_s", F.round(F.col("stop_s") - F.col("start_s"), 2))
-    .withColumn("word_count", F.size(F.split(F.trim("text"), r"\s+"))))
+    .withColumn("word_count", F.size(F.split(F.trim("text"), r"\s+")))
+    .join(dim_hearing.select("hearing_key", "mp3_url"), "hearing_key", "left")   # left join: keep every turn
+    # Media-fragment link: a browser opens the MP3 at this second
+    .withColumn("audio_link", F.concat("mp3_url", F.lit("#t="), F.floor("start_s").cast("string"))))
 
 fact_utterance = base.select("utterance_key", "hearing_key", "case_key", "speaker_key", "side",
-                             "is_amicus", "start_s", "stop_s", "duration_s", "word_count", "text")
+                             "is_amicus", "start_s", "stop_s", "duration_s", "word_count", "text",
+                             "audio_link")
 
 gold_evidence_index = (base.drop("speaker_name")
     .join(dim_case.select("case_key", "case_name", "is_restricted"), "case_key")
-    .join(dim_hearing.select("hearing_key", "mp3_url"), "hearing_key")
     .join(dim_speaker.select("speaker_key", "speaker_name", "role"), "speaker_key")
     .select("utterance_key", "docket", "case_name", "speaker_name", "role", "side",
-            "start_s", "stop_s", "text",
-            # Media-fragment link: a browser opens the MP3 at this second
-            F.concat("mp3_url", F.lit("#t="), F.floor("start_s").cast("string")).alias("audio_link"),
-            "is_restricted",
+            "start_s", "stop_s", "text", "audio_link", "is_restricted",
             F.sha2(F.concat_ws("|", "docket", "speaker_id", "side", "start_s", "stop_s", "text"),
                    256).alias("evidence_hash")))
 
